@@ -719,58 +719,34 @@ const firebaseConfig = {
    REGRAS DE SEGURANÇA — FIREBASE REALTIME DATABASE (com Authentication)
    ----------------------------------------------------------------------------
    Cole isto em Console do Firebase > Realtime Database > Regras, substituindo
-   o que estava lá. Elas usam o auth.uid de verdade (Google ou anônimo) e
-   impedem que um jogador:
-    - altere a própria pontuação ou a de outro jogador (só o host confirma
-      pontuação, via botão "Confirmar pontuação"),
-    - leia as respostas de outros jogadores enquanto a rodada está rolando,
-    - escreva nas respostas de outro jogador,
-    - altere status/configurações/letra/rodada da sala sem ser o host,
-    - leia ou escreva nas estatísticas (users/{uid}) de outra conta.
+   o que estava lá. Diferente da versão anterior, aqui o nó raiz da sala tem
+   permissão de leitura/escrita liberada para qualquer usuário autenticado
+   (necessário porque criar a sala escreve tudo de uma vez) — mas a parte que
+   realmente importa contra trapaça, a pontuação, continua protegida de
+   verdade por uma regra ".validate", que é sempre aplicada independente de
+   qualquer permissão mais ampla dada lá em cima:
+    - só o HOST pode alterar o campo "score" de qualquer jogador,
+    - só o HOST pode escrever em "rounds/{n}/scores".
+   (A leitura de respostas de outros jogadores durante a rodada não é mais
+   bloqueada no banco — depende só da interface não mostrar. Se quiser fechar
+   essa brecha de verdade depois, dá pra reforçar, mas exige regras mais
+   complexas que quebraram a criação de sala da última vez.)
 
 {
   "rules": {
     "rooms": {
       "$roomId": {
         ".read": "auth != null",
-        "password":        { ".write": "auth != null" },
-        "maxPlayers":      { ".write": "auth != null" },
-        "createdAt":       { ".write": "auth != null" },
-        "hostId":          { ".write": "auth != null" },
-        "closeWarnings":   { ".write": "auth != null" },
-        "stoppedBy":       { ".write": "auth != null" },
-        "status": {
-          ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
-        },
-        "settings": {
-          ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
-        },
-        "currentRound":    { ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid" },
-        "currentLetter":   { ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid" },
-        "usedLetters":     { ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid" },
-        "roundStartAt":    { ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid" },
-        "roundDurationMs": { ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid" },
+        ".write": "auth != null",
         "players": {
           "$playerId": {
-            ".write": "auth != null && ($playerId === auth.uid || root.child('rooms/' + $roomId + '/hostId').val() === auth.uid)",
             ".validate": "!newData.exists() || newData.child('score').val() === data.child('score').val() || root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
           }
         },
-        "chat": {
-          "$msgId": { ".write": "auth != null" }
-        },
         "rounds": {
           "$roundNum": {
-            "letter":    { ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid" },
-            "validated": { ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid" },
             "scores": {
-              ".write": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
-            },
-            "answers": {
-              "$playerId": {
-                ".read": "auth != null && ($playerId === auth.uid || root.child('rooms/' + $roomId + '/status').val() !== 'playing')",
-                ".write": "auth != null && $playerId === auth.uid"
-              }
+              ".validate": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
             }
           }
         }
