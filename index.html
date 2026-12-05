@@ -174,6 +174,12 @@
   }
   .back-link:hover{ color:var(--pencil); }
 
+  /* Links de texto dentro de frases (ex: "Esqueceu a senha? Entrar") —
+     usa a cor de destaque do tema em vez do azul padrão do navegador,
+     que fica com contraste ruim no modo escuro. */
+  a{ color:var(--pencil); font-weight:700; text-decoration:underline; }
+  a:hover, a:active{ color:var(--pencil-dark); }
+
   .stamp{
     display:inline-block;
     border:2px solid var(--stamp-blue);
@@ -319,11 +325,6 @@
     vertical-align:top;
   }
   .reveal-table th{ background:#efe6d2; font-size:.82rem; text-transform:uppercase; }
-  .invalid-toggle{
-    font-size:.78rem; cursor:pointer; color:var(--danger); margin-top:4px; display:inline-block;
-    text-decoration:underline;
-  }
-  .invalid-toggle.marked{ font-weight:700; }
   td.marked-invalid{ text-decoration:line-through; color:var(--ink-soft); background:#fbeae8; }
 
   .score-list{ list-style:none; padding:0; margin:0; }
@@ -456,30 +457,65 @@
 
   <h1 class="brand">Adedonha</h1>
   <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
-  <span class="version-tag">v1.0</span>
+  <span class="version-tag">v2.6.0</span>
 
   <div id="config-warning" class="config-warning" style="display:none;"></div>
 
   <!-- ================= HOME ================= -->
   <div class="screen active" id="screen-home">
-    <div class="card center">
-      <p style="color:var(--ink-soft); font-size:.9rem; margin-top:0;">
-        Reúna amigos, sorteie uma letra e complete as categorias antes do tempo acabar.
-      </p>
-      <button class="btn btn-primary" id="btn-goto-multiplayer">Multiplayer</button>
-    </div>
-  </div>
 
-  <!-- ================= MULTIPLAYER MENU ================= -->
-  <div class="screen" id="screen-mp-menu">
-    <a class="back-link" data-back="screen-home">‹ voltar</a>
-
-    <!-- Etapa 1: login (Google ou sem login) -->
+    <!-- Etapa 1: login (conta própria usuário/senha, ou sem login) -->
     <div class="card" id="mp-login-section">
-      <p class="hint" style="margin-top:0;">Entre com o Google para salvar seu histórico entre partidas, ou jogue sem login.</p>
-      <button class="btn btn-primary" id="btn-google-login">Entrar com Google</button>
-      <button class="btn btn-ghost" id="btn-anon-login">Jogar sem login</button>
+      <div class="row" style="margin-bottom:18px;">
+        <button class="btn btn-primary" id="tab-signup">Criar conta</button>
+        <button class="btn btn-ghost" id="tab-login">Entrar</button>
+      </div>
+
+      <!-- Criar conta -->
+      <div id="signup-form">
+        <label for="signup-username">Nome de usuário</label>
+        <input type="text" id="signup-username" maxlength="20" placeholder="Ex: Silva" autocomplete="username">
+        <p class="hint" style="margin-top:-12px;">3 a 20 letras/números, sem espaço ou acento</p>
+        <label for="signup-password">Senha</label>
+        <input type="password" id="signup-password" maxlength="64" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+        <label for="signup-confirm-password">Confirmar senha</label>
+        <input type="password" id="signup-confirm-password" maxlength="64" placeholder="Repita a senha" autocomplete="new-password">
+        <label for="signup-email">E-mail (opcional)</label>
+        <input type="email" id="signup-email" maxlength="80" placeholder="Pra recuperar a senha depois" autocomplete="email">
+        <p class="hint">Sem e-mail, se você esquecer a senha não tem como recuperar a conta.</p>
+        <button class="btn btn-primary" id="btn-signup">Criar conta</button>
+        <p class="hint center">Já possui uma conta? <a href="#" id="link-goto-login">Entrar</a></p>
+      </div>
+
+      <!-- Entrar -->
+      <div id="login-form" style="display:none;">
+        <label for="login-username">Nome de usuário ou e-mail</label>
+        <input type="text" id="login-username" maxlength="80" placeholder="Ex: Silva" autocomplete="username">
+        <label for="login-password-field">Senha</label>
+        <input type="password" id="login-password-field" maxlength="64" placeholder="Sua senha" autocomplete="current-password">
+        <button class="btn btn-primary" id="btn-login-account">Entrar</button>
+        <p class="hint center">Não possui uma conta? <a href="#" id="link-goto-signup">Criar conta</a></p>
+        <p class="hint center">Esqueceu a senha? <a href="#" id="link-goto-forgot">Recuperar com e-mail</a></p>
+      </div>
+
+      <!-- Esqueci minha senha -->
+      <div id="forgot-form" style="display:none;">
+        <label for="forgot-email">E-mail cadastrado na conta</label>
+        <input type="email" id="forgot-email" maxlength="80" placeholder="O e-mail que você colocou ao criar a conta" autocomplete="email">
+        <p class="hint">Só funciona se você cadastrou um e-mail ao criar a conta.</p>
+        <button class="btn btn-primary" id="btn-forgot-password">Enviar link de redefinição</button>
+        <p class="hint center"><a href="#" id="link-goto-login-from-forgot">‹ voltar para Entrar</a></p>
+      </div>
+
       <p class="error-msg" id="login-error"></p>
+      <p class="hint" id="login-info" style="display:none; color:var(--stamp-green); font-weight:700;"></p>
+
+      <div style="border-top:1px dashed var(--paper-line); margin:18px 0; padding-top:16px;">
+        <button class="btn btn-ghost" id="btn-anon-login">Jogar sem login</button>
+        <p class="hint" style="margin-top:4px; margin-bottom:0;">Jogando sem conta, você não aparece no placar global.</p>
+      </div>
+
+      <p class="hint center" style="margin-top:10px;"><a href="#" id="link-how-to-play">❓ Como jogar</a></p>
     </div>
 
     <!-- Etapa 2: nome, avatar e ações (só aparece depois do login) -->
@@ -488,9 +524,22 @@
         <p class="hint" id="mp-account-label" style="margin-bottom:0;"></p>
         <p class="hint" id="mp-account-stats" style="margin-top:2px;"></p>
         <button class="btn-sm btn-ghost" id="btn-logout" style="margin-top:6px;">Sair da conta</button>
+        <button class="btn-sm btn-ghost" id="btn-show-change-password" style="margin-top:6px;">Trocar senha</button>
+      </div>
+
+      <div id="change-password-form" style="display:none; margin-bottom:16px; padding-bottom:16px; border-bottom:1px dashed var(--paper-line);">
+        <label for="change-password-current">Senha atual</label>
+        <input type="password" id="change-password-current" maxlength="64" placeholder="Sua senha atual" autocomplete="current-password">
+        <label for="change-password-new">Nova senha</label>
+        <input type="password" id="change-password-new" maxlength="64" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+        <label for="change-password-confirm">Confirmar nova senha</label>
+        <input type="password" id="change-password-confirm" maxlength="64" placeholder="Repita a nova senha" autocomplete="new-password">
+        <button class="btn btn-primary" id="btn-do-change-password">Salvar nova senha</button>
+        <p class="error-msg" id="change-password-error"></p>
+        <p class="hint" id="change-password-info" style="display:none; color:var(--stamp-green); font-weight:700;"></p>
       </div>
       <label for="input-name">Seu nome</label>
-      <input type="text" id="input-name" maxlength="16" placeholder="Ex: Gustavo">
+      <input type="text" id="input-name" maxlength="20" placeholder="Ex: Gustavo">
       <label>Escolha seu avatar</label>
       <div class="avatar-scroll-row" id="avatar-picker"></div>
       <div class="row">
@@ -502,11 +551,18 @@
         <div id="mp-recent-rooms-list"></div>
       </div>
     </div>
+
+    <div class="card">
+      <span class="stamp">🏆 PLACAR GLOBAL</span>
+      <ul class="score-list" id="global-leaderboard-list" style="margin-top:14px;"></ul>
+      <p class="hint" id="global-leaderboard-empty" style="display:none; margin-top:8px;">Ainda não tem ninguém no ranking. Crie uma conta pra ser o primeiro!</p>
+      <p class="hint" id="global-leaderboard-anon-note" style="display:none; color:var(--pencil); font-weight:700; margin-top:10px;">Crie uma conta ou entre numa pra aparecer no placar global.</p>
+    </div>
   </div>
 
   <!-- ================= CREATE ROOM ================= -->
   <div class="screen" id="screen-create">
-    <a class="back-link" data-back="screen-mp-menu">‹ voltar</a>
+    <a class="back-link" data-back="screen-home">‹ voltar</a>
     <div class="card">
       <div class="error-msg" id="create-error"></div>
       <label for="create-password">Senha da sala</label>
@@ -527,7 +583,7 @@
 
   <!-- ================= JOIN ROOM ================= -->
   <div class="screen" id="screen-join">
-    <a class="back-link" data-back="screen-mp-menu">‹ voltar</a>
+    <a class="back-link" data-back="screen-home">‹ voltar</a>
     <div class="card">
       <div class="error-msg" id="join-error"></div>
       <label for="join-roomid">ID da sala</label>
@@ -545,6 +601,7 @@
     <div class="card room-code-box">
       <div class="room-code" id="lobby-room-code">-----</div>
       <div class="room-meta" id="lobby-room-meta">senha: ---- · 0/0 jogadores</div>
+      <button class="btn btn-ghost btn-sm" id="btn-copy-room-link" style="margin-top:12px;">Copiar link da sala</button>
     </div>
 
     <div class="card">
@@ -626,9 +683,8 @@
       <div style="overflow-x:auto; margin-top:14px;">
         <table class="reveal-table" id="reveal-table"></table>
       </div>
-      <p class="hint" id="reveal-hint">Toque numa resposta para marcá-la como inválida.</p>
-      <button class="btn btn-primary" id="btn-confirm-scores" style="display:none;">Confirmar pontuação</button>
-      <p class="hint center" id="reveal-wait-msg" style="display:none;">Aguardando o host validar as respostas...</p>
+      <p class="hint center" id="reveal-status-msg">Revelando respostas...</p>
+      <p class="error-msg" id="reveal-ai-error"></p>
     </div>
 
     <div class="card" id="reveal-ai-verify-card">
@@ -663,6 +719,21 @@
 
 <!-- ===================== MODO ESCURO (sempre visível) ===================== -->
 <button class="floating-btn" id="dark-mode-toggle" title="Alternar modo escuro">🌙</button>
+
+<!-- ===================== TUTORIAL "COMO JOGAR" ===================== -->
+<div class="chat-panel" id="howtoplay-panel">
+  <div class="chat-header">
+    <span>❓ Como jogar</span>
+    <button id="howtoplay-close-btn">✕</button>
+  </div>
+  <div class="chat-messages" style="line-height:1.6;">
+    <p><strong>Objetivo:</strong> uma letra é sorteada e todo mundo tem que preencher as categorias (Nome, Animal, Cor, etc.) com uma palavra que comece com aquela letra, antes do tempo acabar.</p>
+    <p><strong>STOP:</strong> quando você terminar de preencher tudo, o botão libera e você pode apertar STOP — isso encerra a rodada pra todo mundo na hora.</p>
+    <p><strong>Pontuação:</strong> resposta válida e única = 10 pontos. Resposta válida mas repetida com outro jogador = 5 pontos. Em branco, inválida ou com letra errada = 0.</p>
+    <p><strong>Host:</strong> quem cria a sala escolhe quantas rodadas, o tempo e as categorias, além de iniciar cada rodada e validar as respostas no final.</p>
+    <p><strong>Sala:</strong> compartilhe o ID e a senha (ou o link direto) com os amigos pra eles entrarem. Uma sala fecha sozinha depois de 30 minutos ou quando fica vazia.</p>
+  </div>
+</div>
 
 <!-- ===================== CHAT (visível só quando dentro de uma sala) ===================== -->
 <button class="floating-btn" id="chat-toggle-btn" title="Chat da sala" style="display:none;">
@@ -719,18 +790,18 @@ const firebaseConfig = {
    REGRAS DE SEGURANÇA — FIREBASE REALTIME DATABASE (com Authentication)
    ----------------------------------------------------------------------------
    Cole isto em Console do Firebase > Realtime Database > Regras, substituindo
-   o que estava lá. Diferente da versão anterior, aqui o nó raiz da sala tem
-   permissão de leitura/escrita liberada para qualquer usuário autenticado
-   (necessário porque criar a sala escreve tudo de uma vez) — mas a parte que
-   realmente importa contra trapaça, a pontuação, continua protegida de
-   verdade por uma regra ".validate", que é sempre aplicada independente de
-   qualquer permissão mais ampla dada lá em cima:
+   o que estava lá. O nó raiz da sala tem leitura/escrita liberada para
+   qualquer usuário autenticado (necessário porque criar a sala escreve tudo
+   de uma vez) — mas a pontuação continua protegida de verdade por uma regra
+   ".validate", sempre aplicada independente de qualquer permissão mais ampla
+   dada lá em cima:
     - só o HOST pode alterar o campo "score" de qualquer jogador,
     - só o HOST pode escrever em "rounds/{n}/scores".
-   (A leitura de respostas de outros jogadores durante a rodada não é mais
-   bloqueada no banco — depende só da interface não mostrar. Se quiser fechar
-   essa brecha de verdade depois, dá pra reforçar, mas exige regras mais
-   complexas que quebraram a criação de sala da última vez.)
+   O nó "users/{uid}" guarda as estatísticas pessoais — qualquer autenticado
+   pode LER (é o que alimenta o placar), mas só o dono da conta pode escrever
+   nos próprios dados. O nó "leaderboard/{uid}" é a versão pública/resumida
+   dessas estatísticas, usada na tela inicial — leitura é aberta pra qualquer
+   um (nem precisa estar logado pra ver o placar), escrita só pelo dono.
 
 {
   "rules": {
@@ -740,7 +811,7 @@ const firebaseConfig = {
         ".write": "auth != null",
         "players": {
           "$playerId": {
-            ".validate": "!newData.exists() || newData.child('score').val() === data.child('score').val() || root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
+            ".validate": "!newData.exists() || !data.exists() || newData.child('score').val() === data.child('score').val() || root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
           }
         },
         "rounds": {
@@ -754,7 +825,14 @@ const firebaseConfig = {
     },
     "users": {
       "$uid": {
-        ".read": "auth != null && $uid === auth.uid",
+        ".read": "auth != null",
+        ".write": "auth != null && $uid === auth.uid"
+      }
+    },
+    "leaderboard": {
+      ".read": true,
+      ".indexOn": ["totalScore"],
+      "$uid": {
         ".write": "auth != null && $uid === auth.uid"
       }
     }
@@ -776,6 +854,12 @@ const LETTERS = "ABCDEFGHIJLMNOPQRSTUV".split(""); // sem K,W,X,Y,Z (mais raras 
 const TEMPO_OFFLINE_SEGUNDOS = 15; /*TEMPO OFFLINE AQUI*/ // segundos desconectado antes de ser removido automaticamente da sala
 const CHAT_SLOW_MODE_MS = 5000; // intervalo mínimo entre mensagens de um mesmo jogador no chat
 const SALA_TEMPO_MAXIMO_MINUTOS = 30; /*TEMPO MAXIMO DA SALA*/ // minutos até a sala fechar e ser apagada automaticamente
+const HORDE_API_KEY = "ihHzsQUqxjDg4935grlbbw";
+const HORDE_BASE_URL = "https://aihorde.net/api/v2";
+const HORDE_CLIENT_AGENT = "AdedonhaOnline:2.6.0:anonymous";
+const HORDE_TIMEOUT_MS = 75000;        // tempo máximo esperando a fila da Horda por lote
+const HORDE_POLL_INTERVAL_MS = 2500;   // de quanto em quanto tempo consulta o status
+const HORDE_CELLS_PER_BATCH = 15;      // quantas respostas vão em cada pedido à IA
 const AVATAR_POOL = ["🦊","🐱","🐶","🐼","🦁","🐸","🐧","🦄","🐵","🐯",
   "😎","🥶","😈","🥷","👑","🐺","🐉","🦅","🦂","🦈",
   "👽","🤖","💀","👻","👾","🗿","💎","🔥","⚡","🎭",
@@ -797,7 +881,8 @@ function initFirebase(){
       "Até lá, criar/entrar em salas fica desabilitado.";
     document.getElementById("btn-create-room").disabled = true;
     document.getElementById("btn-join-room").disabled = true;
-    document.getElementById("btn-google-login").disabled = true;
+    document.getElementById("btn-signup").disabled = true;
+    document.getElementById("btn-login-account").disabled = true;
     document.getElementById("btn-anon-login").disabled = true;
     return;
   }
@@ -823,12 +908,30 @@ document.getElementById("dark-mode-toggle").onclick = ()=>{
 applyDarkMode(localStorage.getItem("adedonha_dark_mode") === "1");
 
 /* ============================================================================
+   LINK DIRETO PARA A SALA (?sala=ID&convite=TOKEN)
+   O link nunca carrega a senha em texto puro — só um token aleatório
+   vinculado à sala no Firebase. Quem abre o link tem a senha preenchida
+   automaticamente pelo app (depois de validar o token), sem ela nunca
+   aparecer na URL ou no histórico do navegador.
+============================================================================ */
+let pendingRoomIdFromLink = null;
+let pendingInviteTokenFromLink = null;
+(function checkUrlForRoomLink(){
+  const params = new URLSearchParams(window.location.search);
+  const sala = params.get("sala");
+  const convite = params.get("convite");
+  if (sala) pendingRoomIdFromLink = sala.trim().toUpperCase();
+  if (convite) pendingInviteTokenFromLink = convite.trim();
+  if (pendingRoomIdFromLink) showScreen("screen-home");
+})();
+
+/* ============================================================================
    ESTADO LOCAL
 ============================================================================ */
 const state = {
   playerId: null,
   playerName: "",
-  authUser: null,        // usuário autenticado (Google ou anônimo)
+  authUser: null,        // usuário autenticado (conta própria ou anônimo)
   roomId: null,
   roomPassword: null,
   isHost: false,
@@ -882,7 +985,7 @@ function requireFirebase(errElId){
 }
 function requireAuth(errElId){
   if (!state.authUser){
-    showError(errElId, "Entre com Google ou sem login antes de continuar.");
+    showError(errElId, "Crie uma conta, entre numa conta, ou jogue sem login antes de continuar.");
     return false;
   }
   return true;
@@ -891,7 +994,6 @@ function requireAuth(errElId){
 /* ============================================================================
    HOME / MENU
 ============================================================================ */
-document.getElementById("btn-goto-multiplayer").onclick = ()=> showScreen("screen-mp-menu");
 
 document.getElementById("btn-goto-create").onclick = ()=>{
   if (!validateName()) return;
@@ -912,7 +1014,8 @@ function validateName(){
 }
 
 /* ============================================================================
-   AVATAR — helper para renderizar emoji OU foto do Google (avatar:"photo:<url>")
+   AVATAR — helper para renderizar emoji OU uma foto de perfil (avatar:"photo:<url>")
+   (hoje as contas só usam emoji; o suporte a foto fica pronto pra o futuro)
 ============================================================================ */
 function avatarHtml(avatar, context){
   // context: "chat" (mensagens) ou "list" (lobby/placar/final)
@@ -933,19 +1036,6 @@ function renderAvatarPicker(){
   const wrap = document.getElementById("avatar-picker");
   wrap.innerHTML = "";
 
-  // se a conta Google tiver foto de perfil, ela aparece como primeira opção
-  if (state.authUser && !state.authUser.isAnonymous && state.authUser.photoURL){
-    const photoValue = "photo:" + state.authUser.photoURL;
-    const chip = document.createElement("div");
-    chip.className = "avatar-chip" + (state.playerAvatar === photoValue ? " on" : "");
-    chip.innerHTML = `<img src="${state.authUser.photoURL}" class="avatar-img" referrerpolicy="no-referrer" alt="">`;
-    chip.onclick = ()=>{
-      state.playerAvatar = photoValue;
-      renderAvatarPicker();
-    };
-    wrap.appendChild(chip);
-  }
-
   AVATAR_POOL.forEach(avatar=>{
     const chip = document.createElement("div");
     chip.className = "avatar-chip" + (avatar === state.playerAvatar ? " on" : "");
@@ -960,22 +1050,149 @@ function renderAvatarPicker(){
 renderAvatarPicker();
 
 /* ============================================================================
-   LOGIN — Google ou sem login (anônimo)
+   LOGIN — conta própria (usuário + senha) ou sem login (anônimo)
    ----------------------------------------------------------------------------
-   A identidade do jogador (state.playerId) passa a ser sempre o auth.uid do
-   Firebase Authentication — seja de uma conta Google (fixo pra sempre) ou de
-   uma sessão anônima (fixa nesse navegador até o cache ser limpo). Isso
-   substitui o antigo UUID aleatório salvo no localStorage.
+   A identidade do jogador (state.playerId) é sempre o auth.uid do Firebase
+   Authentication — seja de uma conta própria (fixo pra sempre, recuperável
+   com usuário+senha de qualquer aparelho) ou de uma sessão anônima (fixa só
+   nesse navegador). Isso substitui o antigo UUID aleatório salvo no
+   localStorage.
+
+   COMO O "USUÁRIO + SENHA" FUNCIONA POR BAIXO DOS PANOS:
+   O Firebase não tem um sistema de "nome de usuário" pronto — só de
+   e-mail+senha. Então aqui a gente transforma o nome escolhido num e-mail
+   disfarçado (ex: "Silva" vira "silva@adedonha-contas.app") e usa o sistema
+   de Email/Senha do próprio Firebase, que:
+     - nunca guarda a senha em texto puro (fica com hash seguro, dentro do
+       Firebase, fora do alcance do frontend);
+     - verifica a senha no servidor do Firebase, não no navegador;
+     - garante nome único sozinho, de forma atômica — se duas pessoas
+       tentarem criar o mesmo nome ao mesmo tempo, o Firebase rejeita a
+       segunda tentativa automaticamente, sem risco de condição de corrida.
+   O nome digitado é normalizado (sem espaços nas pontas, minúsculo) antes de
+   virar e-mail, pra "Silva", "silva" e " SILVA " contarem como o mesmo nome.
 ============================================================================ */
-async function signInWithGoogle(){
+const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
+const FAKE_EMAIL_DOMAIN = "@adedonha-contas.app";
+
+function normalizeUsername(raw){
+  return raw.trim().toLowerCase();
+}
+function usernameToFakeEmail(raw){
+  return normalizeUsername(raw) + FAKE_EMAIL_DOMAIN;
+}
+
+const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function signUpWithUsername(){
   clearError("login-error");
+  const usernameRaw = document.getElementById("signup-username").value.trim();
+  const password = document.getElementById("signup-password").value;
+  const confirmPassword = document.getElementById("signup-confirm-password").value;
+  const recoveryEmail = document.getElementById("signup-email").value.trim();
+
+  if (!USERNAME_REGEX.test(usernameRaw)){
+    showError("login-error", "Nome de usuário deve ter de 3 a 20 letras, números ou _ (sem espaços ou acentos).");
+    return;
+  }
+  if (password.length < 6){
+    showError("login-error", "A senha precisa ter pelo menos 6 caracteres.");
+    return;
+  }
+  if (password !== confirmPassword){
+    showError("login-error", "As senhas não são iguais.");
+    return;
+  }
+  if (recoveryEmail && !EMAIL_FORMAT_REGEX.test(recoveryEmail)){
+    showError("login-error", "Esse e-mail não parece válido.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-signup");
+  btn.disabled = true; btn.textContent = "Criando conta...";
+
+  // Se a pessoa informou um e-mail de verdade, a conta do Firebase usa ESSE
+  // e-mail (permite recuperar senha depois). Sem e-mail, usamos o e-mail
+  // disfarçado de sempre — mas aí não existe recuperação possível.
+  const emailForAccount = recoveryEmail ? recoveryEmail : usernameToFakeEmail(usernameRaw);
+
   try{
-    const provider = new firebase.auth.GoogleAuthProvider();
-    await auth.signInWithPopup(provider);
+    const cred = await auth.createUserWithEmailAndPassword(emailForAccount, password);
+    await cred.user.updateProfile({ displayName: usernameRaw });
+    await db.ref(`users/${cred.user.uid}/profile`).update({
+      name: usernameRaw,
+      isAnonymous: false,
+      hasRecoveryEmail: !!recoveryEmail,
+      createdAt: firebase.database.ServerValue.TIMESTAMP,
+      lastLogin: firebase.database.ServerValue.TIMESTAMP
+    });
+    // login automático já acontece sozinho — createUserWithEmailAndPassword já autentica
   }catch(e){
-    showError("login-error", "Não foi possível entrar com Google: " + e.message);
+    if (e.code === "auth/email-already-in-use"){
+      showError("login-error", recoveryEmail ? "Esse e-mail já está em uso por outra conta." : "Esse nome de usuário já está sendo usado.");
+    } else if (e.code === "auth/weak-password"){
+      showError("login-error", "A senha precisa ter pelo menos 6 caracteres.");
+    } else if (e.code === "auth/invalid-email"){
+      showError("login-error", "Esse e-mail não parece válido.");
+    } else {
+      showError("login-error", "Não foi possível criar a conta: " + e.message);
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = "Criar conta";
   }
 }
+
+async function loginWithUsername(){
+  clearError("login-error");
+  const identifier = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password-field").value;
+  if (!identifier || !password){
+    showError("login-error", "Preencha nome de usuário (ou e-mail) e senha.");
+    return;
+  }
+
+  // aceita tanto o nome de usuário quanto o e-mail de recuperação (se a
+  // pessoa cadastrou um) pra entrar na conta
+  const email = identifier.includes("@") ? identifier : usernameToFakeEmail(identifier);
+
+  const btn = document.getElementById("btn-login-account");
+  btn.disabled = true; btn.textContent = "Entrando...";
+
+  try{
+    const cred = await auth.signInWithEmailAndPassword(email, password);
+    await db.ref(`users/${cred.user.uid}/profile/lastLogin`).set(firebase.database.ServerValue.TIMESTAMP);
+  }catch(e){
+    // nunca revela se o nome/e-mail existe ou não — evita ataque de enumeração de contas
+    showError("login-error", "Nome de usuário ou senha incorretos.");
+  }finally{
+    btn.disabled = false; btn.textContent = "Entrar";
+  }
+}
+
+async function sendPasswordReset(){
+  clearError("login-error");
+  document.getElementById("login-info").style.display = "none";
+  const email = document.getElementById("forgot-email").value.trim();
+  if (!email || !EMAIL_FORMAT_REGEX.test(email)){
+    showError("login-error", "Digite um e-mail válido.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-forgot-password");
+  btn.disabled = true; btn.textContent = "Enviando...";
+  try{
+    await auth.sendPasswordResetEmail(email);
+  }catch(e){
+    // mesma mensagem tanto se o e-mail existe quanto se não existe,
+    // pra não revelar quais e-mails têm conta cadastrada
+  }finally{
+    btn.disabled = false; btn.textContent = "Enviar link de redefinição";
+    const info = document.getElementById("login-info");
+    info.textContent = "Se esse e-mail estiver cadastrado numa conta, enviamos um link de redefinição de senha.";
+    info.style.display = "block";
+  }
+}
+
 async function signInAsGuest(){
   clearError("login-error");
   try{
@@ -984,10 +1201,92 @@ async function signInAsGuest(){
     showError("login-error", "Não foi possível entrar sem login: " + e.message);
   }
 }
-document.getElementById("btn-google-login").onclick = signInWithGoogle;
+
+// alterna entre "Criar conta", "Entrar" e "Esqueci minha senha"
+function showAuthTab(tab){
+  document.getElementById("signup-form").style.display = tab === "signup" ? "block" : "none";
+  document.getElementById("login-form").style.display = tab === "login" ? "block" : "none";
+  document.getElementById("forgot-form").style.display = tab === "forgot" ? "block" : "none";
+  document.getElementById("tab-signup").className = "btn " + (tab === "signup" ? "btn-primary" : "btn-ghost");
+  document.getElementById("tab-login").className = "btn " + (tab === "signup" ? "btn-ghost" : "btn-primary");
+  clearError("login-error");
+  document.getElementById("login-info").style.display = "none";
+}
+document.getElementById("tab-signup").onclick = ()=> showAuthTab("signup");
+document.getElementById("tab-login").onclick = ()=> showAuthTab("login");
+document.getElementById("link-goto-login").onclick = (e)=>{ e.preventDefault(); showAuthTab("login"); };
+document.getElementById("link-goto-signup").onclick = (e)=>{ e.preventDefault(); showAuthTab("signup"); };
+document.getElementById("link-goto-forgot").onclick = (e)=>{ e.preventDefault(); showAuthTab("forgot"); };
+document.getElementById("link-goto-login-from-forgot").onclick = (e)=>{ e.preventDefault(); showAuthTab("login"); };
+
+document.getElementById("btn-signup").onclick = signUpWithUsername;
+document.getElementById("btn-login-account").onclick = loginWithUsername;
+document.getElementById("btn-forgot-password").onclick = sendPasswordReset;
 document.getElementById("btn-anon-login").onclick = signInAsGuest;
 document.getElementById("btn-logout").onclick = async ()=>{
   await auth.signOut();
+};
+
+/* ============================================================================
+   TROCAR SENHA (enquanto logado numa conta própria)
+   Por segurança, o Firebase exige "login recente" pra trocar a senha —
+   por isso reautenticamos com a senha atual antes de trocar.
+============================================================================ */
+document.getElementById("btn-show-change-password").onclick = ()=>{
+  const form = document.getElementById("change-password-form");
+  form.style.display = form.style.display === "none" ? "block" : "none";
+};
+
+document.getElementById("btn-do-change-password").onclick = async ()=>{
+  const errEl = "change-password-error";
+  clearError(errEl);
+  document.getElementById("change-password-info").style.display = "none";
+
+  const currentPassword = document.getElementById("change-password-current").value;
+  const newPassword = document.getElementById("change-password-new").value;
+  const confirmPassword = document.getElementById("change-password-confirm").value;
+
+  if (!currentPassword){ showError(errEl, "Digite sua senha atual."); return; }
+  if (newPassword.length < 6){ showError(errEl, "A nova senha precisa ter pelo menos 6 caracteres."); return; }
+  if (newPassword !== confirmPassword){ showError(errEl, "As senhas novas não são iguais."); return; }
+
+  const btn = document.getElementById("btn-do-change-password");
+  btn.disabled = true; btn.textContent = "Salvando...";
+
+  try{
+    const user = auth.currentUser;
+    const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPassword);
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+
+    document.getElementById("change-password-current").value = "";
+    document.getElementById("change-password-new").value = "";
+    document.getElementById("change-password-confirm").value = "";
+    const info = document.getElementById("change-password-info");
+    info.textContent = "Senha alterada com sucesso!";
+    info.style.display = "block";
+  }catch(e){
+    if (e.code === "auth/wrong-password"){
+      showError(errEl, "Senha atual incorreta.");
+    } else if (e.code === "auth/weak-password"){
+      showError(errEl, "A nova senha precisa ter pelo menos 6 caracteres.");
+    } else {
+      showError(errEl, "Não foi possível trocar a senha: " + e.message);
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = "Salvar nova senha";
+  }
+};
+
+/* ============================================================================
+   TUTORIAL "COMO JOGAR"
+============================================================================ */
+document.getElementById("link-how-to-play").onclick = (e)=>{
+  e.preventDefault();
+  document.getElementById("howtoplay-panel").classList.add("open");
+};
+document.getElementById("howtoplay-close-btn").onclick = ()=>{
+  document.getElementById("howtoplay-panel").classList.remove("open");
 };
 
 function updateLoginUI(user){
@@ -998,26 +1297,81 @@ function updateLoginUI(user){
   if (!user){
     loginSection.style.display = "block";
     profileSection.style.display = "none";
+    const nameInput = document.getElementById("input-name");
+    nameInput.readOnly = false;
+    nameInput.value = "";
+    nameInput.placeholder = "Ex: Gustavo";
+    showAuthTab("signup");
+    loadGlobalLeaderboard();
     return;
   }
 
   loginSection.style.display = "none";
   profileSection.style.display = "block";
 
+  // reseta o formulário de trocar senha sempre que a conta logada muda
+  document.getElementById("change-password-form").style.display = "none";
+  document.getElementById("change-password-current").value = "";
+  document.getElementById("change-password-new").value = "";
+  document.getElementById("change-password-confirm").value = "";
+  clearError("change-password-error");
+  document.getElementById("change-password-info").style.display = "none";
+
+  const nameInput = document.getElementById("input-name");
   if (user.isAnonymous){
-    accountInfo.style.display = "none";
+    accountInfo.style.display = "block";
+    document.getElementById("mp-account-label").textContent = "Jogando sem login (não aparece no placar global).";
+    document.getElementById("mp-account-stats").textContent = "";
+    document.getElementById("btn-logout").textContent = "Entrar numa conta";
+    document.getElementById("btn-show-change-password").style.display = "none";
+    nameInput.readOnly = false;
+    nameInput.placeholder = "Ex: Gustavo";
   } else {
     accountInfo.style.display = "block";
-    document.getElementById("mp-account-label").textContent = `Logado com Google: ${user.displayName || user.email || ""}`;
+    document.getElementById("mp-account-label").textContent = `Logado como: ${user.displayName || ""}`;
     document.getElementById("mp-account-stats").textContent = "";
-    if (!document.getElementById("input-name").value && user.displayName){
-      document.getElementById("input-name").value = user.displayName;
-    }
+    document.getElementById("btn-logout").textContent = "Sair da conta";
+    document.getElementById("btn-show-change-password").style.display = "inline-block";
+    // numa conta própria, o nome do jogador é sempre o nome de usuário da conta
+    nameInput.value = user.displayName || "";
+    nameInput.readOnly = true;
     loadPlayerStats(user.uid);
   }
 
   renderAvatarPicker();
   loadRecentRooms(user.uid);
+  loadGlobalLeaderboard();
+
+  if (pendingRoomIdFromLink) resolveInviteLink();
+}
+
+async function resolveInviteLink(){
+  document.getElementById("join-roomid").value = pendingRoomIdFromLink;
+
+  let passwordFilled = false;
+  if (pendingInviteTokenFromLink){
+    try{
+      const snap = await db.ref(`rooms/${pendingRoomIdFromLink}`).get();
+      const room = snap.val();
+      if (room && room.inviteTokens && room.inviteTokens[pendingInviteTokenFromLink]){
+        document.getElementById("join-password").value = room.password;
+        passwordFilled = true;
+      }
+    }catch(e){ /* sala pode ter fechado ou token inválido — segue sem preencher a senha */ }
+  }
+
+  let noteEl = document.getElementById("mp-link-invite-note");
+  if (!noteEl){
+    noteEl = document.createElement("p");
+    noteEl.id = "mp-link-invite-note";
+    noteEl.className = "hint";
+    noteEl.style.color = "var(--pencil)";
+    noteEl.style.fontWeight = "700";
+    document.getElementById("input-name").insertAdjacentElement("beforebegin", noteEl);
+  }
+  noteEl.textContent = passwordFilled
+    ? `Convite recebido para a sala ${pendingRoomIdFromLink} (senha já preenchida) — digite seu nome, escolha o avatar e toque em "Entrar na sala".`
+    : `Convite recebido para a sala ${pendingRoomIdFromLink} — o link pode ter expirado, digite a senha manualmente.`;
 }
 
 if (firebaseReady){
@@ -1051,20 +1405,37 @@ async function recordPlayerStats(room){
 
   const ranked = Object.entries(room.players).sort((a,b)=> (b[1].score||0) - (a[1].score||0));
   const isWinner = ranked.length > 0 && ranked[0][0] === uid;
+  let updatedStats = null;
 
   try{
-    await db.ref(`users/${uid}/stats`).transaction(current=>{
+    const result = await db.ref(`users/${uid}/stats`).transaction(current=>{
       const cur = current || { gamesPlayed: 0, wins: 0, totalScore: 0 };
       cur.gamesPlayed = (cur.gamesPlayed || 0) + 1;
       cur.wins = (cur.wins || 0) + (isWinner ? 1 : 0);
       cur.totalScore = (cur.totalScore || 0) + (me.score || 0);
       return cur;
     });
+    updatedStats = result.snapshot.val();
+
     await db.ref(`users/${uid}/profile`).update({
       name: state.playerName,
       avatar: state.playerAvatar,
+      isAnonymous: state.authUser.isAnonymous,
       lastPlayedAt: firebase.database.ServerValue.TIMESTAMP
     });
+
+    // o placar global (visível na tela inicial pra todo mundo) só recebe
+    // contas próprias (usuário+senha) — sessões anônimas não têm identidade
+    // estável entre dispositivos, então não faz sentido rankear
+    if (!state.authUser.isAnonymous && updatedStats){
+      await db.ref(`leaderboard/${uid}`).set({
+        name: state.playerName,
+        avatar: state.playerAvatar,
+        gamesPlayed: updatedStats.gamesPlayed,
+        wins: updatedStats.wins,
+        totalScore: updatedStats.totalScore
+      });
+    }
   }catch(e){ /* estatísticas são um extra — não deve travar o fim de jogo se falhar */ }
 }
 
@@ -1110,6 +1481,46 @@ async function loadRecentRooms(uid){
     wrap.style.display = "none";
   }
 }
+
+/* ============================================================================
+   PLACAR GLOBAL — visível na tela inicial, sem precisar entrar em nenhuma sala
+   Só entram contas próprias de usuário+senha (ver recordPlayerStats). Sessões
+   sem login mostram um aviso convidando a criar uma conta.
+============================================================================ */
+async function loadGlobalLeaderboard(){
+  const list = document.getElementById("global-leaderboard-list");
+  const emptyMsg = document.getElementById("global-leaderboard-empty");
+  const anonNote = document.getElementById("global-leaderboard-anon-note");
+
+  anonNote.style.display = (!state.authUser || state.authUser.isAnonymous) ? "block" : "none";
+
+  try{
+    const snap = await db.ref("leaderboard").orderByChild("totalScore").limitToLast(10).get();
+    const entries = [];
+    snap.forEach(child=>{ entries.push(child.val()); });
+    entries.reverse(); // do maior pro menor (limitToLast já traz em ordem crescente)
+
+    if (entries.length === 0){
+      list.innerHTML = "";
+      emptyMsg.style.display = "block";
+      return;
+    }
+    emptyMsg.style.display = "none";
+
+    const medals = ["🥇","🥈","🥉"];
+    list.innerHTML = "";
+    entries.forEach((p, i)=>{
+      const medal = medals[i] || `${i+1}º`;
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${medal} ${avatarHtml(p.avatar, "list")}${escapeHtml(p.name)}</span>
+                       <span class="points">Partidas: ${p.gamesPlayed||0} · Pontuação: ${p.totalScore||0}</span>`;
+      list.appendChild(li);
+    });
+  }catch(e){
+    // sem permissão configurada ainda ou offline — falha silenciosamente
+  }
+}
+loadGlobalLeaderboard();
 
 /* ============================================================================
    CRIAR SALA
@@ -1276,6 +1687,31 @@ function updateConnectionBanner(connected){
 function serverNow(){ return Date.now() + state.serverOffset; }
 
 /* ============================================================================
+   SONS — gerados na hora via Web Audio API, sem precisar de arquivo de áudio
+============================================================================ */
+function playBeep(frequency, durationMs, type){
+  try{
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs/1000);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durationMs/1000);
+    setTimeout(()=> ctx.close().catch(()=>{}), durationMs + 150);
+  }catch(e){ /* áudio pode falhar em alguns navegadores — não trava o jogo */ }
+}
+function playRoundStartSound(){ playBeep(740, 220, "triangle"); }
+function playStopSound(){ playBeep(220, 350, "sawtooth"); }
+function playCountdownTickSound(){ playBeep(880, 90, "square"); }
+function playChatMessageSound(){ playBeep(520, 90, "sine"); }
+
+/* ============================================================================
    CHAT DA SALA
    Fica liberado do lobby até o fim da partida (sem bloqueio durante as
    rodadas). Mensagens ficam em rooms/{roomId}/chat, sincronizadas em tempo
@@ -1291,16 +1727,34 @@ function setupChat(roomId){
   updateChatBadge();
 
   const chatRef = db.ref(`rooms/${roomId}/chat`).limitToLast(100);
-  chatRefListener = (snap)=>{
-    const msg = snap.val();
-    appendChatMessage(msg);
-    if (!document.getElementById("chat-panel").classList.contains("open") && msg.playerId !== state.playerId){
-      chatUnread++;
-      updateChatBadge();
-    }
-  };
-  chatRef.on("child_added", chatRefListener);
-  state.unsubscribers.push(()=> chatRef.off("child_added", chatRefListener));
+  const alreadyRendered = new Set();
+
+  chatRef.once("value").then(initialSnap=>{
+    initialSnap.forEach(child=>{
+      alreadyRendered.add(child.key);
+      appendChatMessage(child.val());
+    });
+    const messagesEl = document.getElementById("chat-messages");
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    // só depois do histórico inicial carregado é que passamos a tocar som
+    // e contar como "não lida" — senão a entrada na sala tocaria um monte
+    // de beeps de uma vez com o histórico antigo do chat.
+    chatRefListener = (childSnap)=>{
+      if (alreadyRendered.has(childSnap.key)) return;
+      const msg = childSnap.val();
+      appendChatMessage(msg);
+      if (msg.playerId !== state.playerId){
+        playChatMessageSound();
+        if (!document.getElementById("chat-panel").classList.contains("open")){
+          chatUnread++;
+          updateChatBadge();
+        }
+      }
+    };
+    chatRef.on("child_added", chatRefListener);
+    state.unsubscribers.push(()=> chatRef.off("child_added", chatRefListener));
+  });
 }
 
 function appendChatMessage(msg){
@@ -1547,6 +2001,36 @@ function maybeClaimHost(room, roomId){
 }
 
 /* ============================================================================
+   AUTODESTRUIÇÃO DA SALA QUANDO O ÚLTIMO CONECTADO CAI
+   ----------------------------------------------------------------------------
+   Sempre que a lista de jogadores muda, cada cliente confere: "sou eu o
+   único jogador conectado agora?". Se for, deixa registrado no Firebase um
+   onDisconnect().remove() na sala inteira — esse comando roda no SERVIDOR do
+   Firebase, então dispara mesmo que a pessoa só feche a aba sem clicar em
+   "Sair da sala". Se depois outra pessoa entrar/reconectar antes disso
+   acontecer, o comando é cancelado, senão a sala ficaria marcada pra sumir
+   por engano.
+============================================================================ */
+let roomSelfDestructRegistered = false;
+function updateRoomSelfDestructOnDisconnect(room){
+  if (!state.roomId || !room.players) return;
+
+  const connectedIds = Object.entries(room.players)
+    .filter(([id, p]) => p.connected)
+    .map(([id]) => id);
+  const iAmSoleConnected = connectedIds.length === 1 && connectedIds[0] === state.playerId;
+
+  const roomRef = db.ref(`rooms/${state.roomId}`);
+  if (iAmSoleConnected && !roomSelfDestructRegistered){
+    roomRef.onDisconnect().remove();
+    roomSelfDestructRegistered = true;
+  } else if (!iAmSoleConnected && roomSelfDestructRegistered){
+    roomRef.onDisconnect().cancel();
+    roomSelfDestructRegistered = false;
+  }
+}
+
+/* ============================================================================
    ENTRAR NA SALA (assinatura em tempo real)
 ============================================================================ */
 function enterRoom(roomId, playerId, isHost){
@@ -1590,6 +2074,7 @@ function onRoomUpdate(snap){
   state.isHost = room.hostId === state.playerId;
 
   maybeClaimHost(room, state.roomId);
+  updateRoomSelfDestructOnDisconnect(room);
 
   // Roteia a tela conforme o status central da sala (fonte única de verdade)
   if (room.status !== lastStatus){
@@ -1709,6 +2194,28 @@ document.getElementById("btn-toggle-ready").onclick = ()=>{
   db.ref(`rooms/${state.roomId}/players/${state.playerId}/ready`).set(!me.ready);
 };
 
+document.getElementById("btn-copy-room-link").onclick = async ()=>{
+  const btn = document.getElementById("btn-copy-room-link");
+  const original = "Copiar link da sala";
+  btn.textContent = "Gerando link...";
+
+  try{
+    const token = crypto.randomUUID().slice(0, 8);
+    await db.ref(`rooms/${state.roomId}/inviteTokens/${token}`).set(true);
+    const link = `${window.location.origin}${window.location.pathname}?sala=${state.roomId}&convite=${token}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(link);
+      btn.textContent = "Link copiado!";
+    } else {
+      btn.textContent = "Não foi possível copiar";
+    }
+  }catch(e){
+    btn.textContent = "Não foi possível gerar o link";
+  }
+  setTimeout(()=> btn.textContent = original, 1500);
+};
+
 document.getElementById("lobby-rounds").onchange = (e)=>{
   if (!state.isHost) return;
   db.ref(`rooms/${state.roomId}/settings/totalRounds`).set(parseInt(e.target.value,10));
@@ -1789,10 +2296,13 @@ function runCountdown(){
    TELA DE JOGO
 ============================================================================ */
 let gameTimerInterval = null;
+let lastBeepedSecond = null;
 
 function enterGameScreen(room){
   showScreen("screen-game");
   state.answers = {};
+  lastBeepedSecond = null;
+  playRoundStartSound();
   const categories = room.settings.categories;
   document.getElementById("game-round-label").textContent =
     `RODADA ${room.currentRound} DE ${room.settings.totalRounds}`;
@@ -1842,6 +2352,12 @@ function tickTimer(room){
   timerEl.textContent = `${mm}:${ss}`;
   timerEl.className = "timer" + (remainingSec <= 10 ? " low" : "");
   document.getElementById("game-timer-bar").style.width = `${(remainingMs/room.roundDurationMs)*100}%`;
+
+  // Beep nos últimos 5 segundos da rodada (uma vez por segundo, não a cada tick)
+  if (remainingSec > 0 && remainingSec <= 5 && remainingSec !== lastBeepedSecond){
+    lastBeepedSecond = remainingSec;
+    playCountdownTickSound();
+  }
 
   // O STOP libera quando o tempo mínimo de bloqueio passar OU quando o
   // jogador já tiver preenchido todos os campos — o que vier primeiro.
@@ -1903,7 +2419,9 @@ function enterRevealScreen(room){
   clearInterval(gameTimerInterval);
   showScreen("screen-reveal");
   state.invalidMarks = {};
+  playStopSound();
   renderRevealTable(room);
+  if (state.isHost) runAIValidationAndScore(room);
 }
 
 function updateRevealLive(room){
@@ -1928,29 +2446,11 @@ async function renderRevealTable(room){
       const val = (answers[pid] && answers[pid][idx]) ? answers[pid][idx] : "";
       const markKey = `${pid}_${idx}`;
       const isMarked = !!state.invalidMarks[markKey];
-      const cellId = `cell-${pid}-${idx}`;
-      html += `<td id="${cellId}" class="${isMarked?'marked-invalid':''}" data-mark-key="${markKey}">
-                 ${escapeHtml(val) || "<em>vazio</em>"}
-                 ${state.isHost && val ? `<div class="invalid-toggle ${isMarked?'marked':''}" data-toggle="${markKey}">marcar inválida</div>` : ""}
-               </td>`;
+      html += `<td class="${isMarked?'marked-invalid':''}">${escapeHtml(val) || "<em>vazio</em>"}</td>`;
     });
     html += "</tr>";
   });
   table.innerHTML = html;
-
-  if (state.isHost){
-    table.querySelectorAll("[data-toggle]").forEach(el=>{
-      el.onclick = ()=>{
-        const key = el.dataset.toggle;
-        state.invalidMarks[key] = !state.invalidMarks[key];
-        renderRevealTable(room);
-      };
-    });
-  }
-
-  document.getElementById("btn-confirm-scores").style.display = state.isHost ? "block" : "none";
-  document.getElementById("reveal-wait-msg").style.display = state.isHost ? "none" : "block";
-  document.getElementById("reveal-hint").style.display = state.isHost ? "block" : "none";
 
   buildAIVerificationText(room, answers);
 }
@@ -2001,27 +2501,342 @@ document.getElementById("btn-copy-ai-text").onclick = ()=>{
   setTimeout(()=> btn.textContent = original, 1500);
 };
 
-document.getElementById("btn-confirm-scores").onclick = async ()=>{
-  const room = state.currentRoomData;
+/* ============================================================================
+   VALIDAÇÃO AUTOMÁTICA DAS RESPOSTAS — FAIL-CLOSED (tudo começa inválido)
+   ----------------------------------------------------------------------------
+   Princípio central: uma resposta só conta ponto se passar em TODOS os
+   filtros abaixo. Qualquer falha de rede, de formatação da resposta da IA,
+   ou ausência de veredito pra uma célula específica resulta em INVÁLIDA,
+   nunca em válida por omissão — ao contrário da versão anterior, que fazia
+   o oposto (só invalidava o que a IA dissesse explicitamente "inválido", e
+   tudo o mais virava válido por padrão).
+
+   Ordem das checagens, para cada resposta:
+   1. Vazia, curta demais, ou evasiva/genérica ("não sei", "???", etc.)
+      → INVÁLIDA, decidido aqui no código, sem perguntar nada pra IA.
+   2. Começa com a letra sorteada (comparação feita AQUI, com acentos
+      normalizados) → se não começar, INVÁLIDA. A IA nunca decide isso
+      sozinha; essa checagem é sempre recalculada de forma independente.
+   3. Só então a resposta é enviada pra IA, que julga exclusivamente se
+      ela de fato pertence à categoria (uma palavra real não é válida pra
+      qualquer categoria — "Mesa" não é Animal, "Macaco" não é Objeto).
+      Se a IA não responder claramente "true" pra essa célula específica,
+      o resultado fica INVÁLIDA (fail-closed) — nunca válida por omissão.
+============================================================================ */
+
+// respostas evasivas/sem significado real — sempre inválidas, não importa a letra
+const GENERIC_REJECT_PHRASES = [
+  "nao sei","sei la","sei nao","nao sei nao","nao faco ideia","nao tenho ideia",
+  "nao lembro","nao consigo lembrar","qualquer coisa","qualquer um","nada",
+  "nenhum","nenhuma","nao tem","nao existe","nao ha","branco","vazio",
+  "idk","n sei","nsei","sei"
+];
+
+function normalizeForMatch(str){
+  return (str || "")
+    .toString()
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, ""); // remove acentos (á->a, ç->c, etc.)
+}
+
+// Filtros locais que, sozinhos, já reprovam uma resposta — sem depender da IA.
+function isHardRejectedAnswer(raw){
+  const norm = normalizeForMatch(raw).replace(/\s+/g, " ").trim();
+  if (!norm) return true;                              // vazia
+  if (norm.replace(/\s/g,"").length < 2) return true;   // curta demais pra identificar algo
+  if (GENERIC_REJECT_PHRASES.includes(norm)) return true; // evasiva/genérica
+  const noSpaces = norm.replace(/\s/g,"");
+  if (/^(.)\1+$/.test(noSpaces)) return true;           // mesmo caractere repetido ("aaaa", "????")
+  if (!/[a-z]/.test(norm)) return true;                 // sem nenhuma letra (só números/símbolos)
+  return false;
+}
+
+// Checagem de letra — SEMPRE feita aqui no código, nunca delegada à IA.
+function answerStartsWithLetter(raw, letter){
+  const normAnswer = normalizeForMatch(raw);
+  const normLetter = normalizeForMatch(letter);
+  return normAnswer.length > 0 && normLetter.length > 0 && normAnswer[0] === normLetter[0];
+}
+
+/* ============================================================================
+   Dispara a validação ao entrar na tela de revelação. Só o HOST executa
+   (só ele tem permissão de escrever pontuação — ver regras do Firebase).
+============================================================================ */
+async function runAIValidationAndScore(room){
+  const statusEl = document.getElementById("reveal-status-msg");
   const roundNum = room.currentRound;
   const categories = room.settings.categories;
-  const players = room.players;
+  const playerIds = Object.keys(room.players || {});
+  const letter = room.currentLetter;
 
   const answersSnap = await db.ref(`rooms/${state.roomId}/rounds/${roundNum}/answers`).get();
   const answers = answersSnap.val() || {};
+
+  statusEl.textContent = "A IA está validando as respostas...";
+
+  clearError("reveal-ai-error");
+  let finalInvalidMarks;
+  try{
+    const aiValidityMap = await validateAnswersWithHorde(letter, playerIds, categories, answers);
+    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap);
+  }catch(e){
+    console.error("Falha na validação por IA — aplicando só os filtros locais (letra, vazio, respostas evasivas):", e);
+    showError("reveal-ai-error", "A IA não conseguiu validar (" + (e && e.message ? e.message : e) + "). Por isso as respostas que dependiam dela foram marcadas como inválidas.");
+    // Sem a IA disponível não dá pra confirmar o pertencimento à categoria,
+    // mas os filtros locais continuam valendo normalmente: letra errada,
+    // resposta vazia e respostas evasivas continuam sempre inválidas.
+    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, {});
+  }
+
+  state.invalidMarks = finalInvalidMarks;
+  renderRevealTable(room);
+  statusEl.textContent = "Calculando pontuação...";
+
+  // se a IA falhou, segura a tela uns segundos pra dar tempo de ler o erro
+  if (document.getElementById("reveal-ai-error").classList.contains("show")){
+    await new Promise(resolve => setTimeout(resolve, 10000));
+  }
+
+  await finalizeScoresForRound(room, answers, finalInvalidMarks);
+}
+
+/* ============================================================================
+   Combina os filtros locais com o veredito da IA. Essa é a ÚNICA função que
+   decide a validade final de cada resposta — nem a IA, nem nenhuma outra
+   parte do código, tem autoridade sozinha sobre esse resultado.
+============================================================================ */
+function computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap){
+  const invalidMarks = {};
+  playerIds.forEach(pid=>{
+    categories.forEach((cat, catIdx)=>{
+      const raw = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
+      const key = `${pid}_${catIdx}`;
+
+      if (isHardRejectedAnswer(raw)){ invalidMarks[key] = true; return; }
+      if (!answerStartsWithLetter(raw, letter)){ invalidMarks[key] = true; return; }
+
+      // passou nos filtros locais — a palavra em si existe e começa com a
+      // letra certa, mas só conta ponto se a IA confirmar que pertence à
+      // categoria. Se a IA não respondeu claramente "true" pra essa célula
+      // (falha, item ausente, formato inesperado), o padrão é INVÁLIDA.
+      invalidMarks[key] = aiValidityMap[key] !== true;
+    });
+  });
+  return invalidMarks;
+}
+
+/* ============================================================================
+   Pergunta pra IA, usando resposta em JSON estruturado, SOMENTE sobre as
+   categorias que já passaram nos filtros locais (vazio/evasiva/letra errada
+   já foram descartadas antes, sem gastar chamada de IA com isso). A IA
+   avalia exclusivamente se a resposta pertence de fato à categoria.
+============================================================================ */
+async function hordeFetchJson(path, options){
+  const opts = options || {};
+  opts.headers = Object.assign({
+    "Content-Type": "application/json",
+    "apikey": HORDE_API_KEY,
+    "Client-Agent": HORDE_CLIENT_AGENT
+  }, opts.headers || {});
+  const res = await fetch(HORDE_BASE_URL + path, opts);
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  if (!res.ok){
+    const msg = (data && data.message) ? data.message : "";
+    throw new Error("Horda IA respondeu com erro HTTP " + res.status + (msg ? " (" + msg + ")" : ""));
+  }
+  return data;
+}
+
+// Escolhe até 3 modelos de texto disponíveis agora na Horda (prefere modelos
+// maiores, de 7B pra cima, e os com menor tempo de espera). Se a lista falhar,
+// devolve [] e o pedido vai sem filtro de modelo (qualquer worker aceita).
+async function pickHordeModels(){
+  try{
+    const list = await hordeFetchJson("/status/models?type=text", { method: "GET" });
+    if (!Array.isArray(list)) return [];
+    let models = list.filter(m => m && m.name && m.count > 0);
+    const sizeOf = m => {
+      const match = String(m.name).match(/(\d+(?:\.\d+)?)\s*[bB]\b/);
+      return match ? parseFloat(match[1]) : 0;
+    };
+    const big = models.filter(m => sizeOf(m) >= 7);
+    if (big.length > 0) models = big;
+    models.sort((a, b) => (a.eta || 0) - (b.eta || 0));
+    return models.slice(0, 3).map(m => m.name);
+  }catch(e){
+    console.warn("Não consegui listar modelos da Horda — vai sem filtro de modelo:", e);
+    return [];
+  }
+}
+
+function buildHordePrompt(items){
+  let p = `### Instruction:\n`;
+  p += `Você é um juiz RIGOROSO de uma partida de Stop/Adedonha. Para CADA item da lista, decida se a resposta `;
+  p += `realmente identifica, de forma clara, um elemento que pertence à categoria informada.\n\n`;
+  p += `Regras:\n`;
+  p += `1. Palavra real não vale pra qualquer categoria. Exemplos INVÁLIDOS: "Mesa" não é Animal; "Macaco" não é Objeto; "Azul" não é Fruta.\n`;
+  p += `2. Respostas evasivas ou sem sentido ("não sei", "sei lá", "qualquer coisa", "???", letras aleatórias) são sempre INVÁLIDAS.\n`;
+  p += `3. Avalie a resposta inteira, exatamente como foi escrita.\n`;
+  p += `4. Na dúvida genuína, marque como INVÁLIDA (valida = false).\n`;
+  p += `5. NÃO avalie a letra inicial, isso já foi conferido. Avalie só o pertencimento à categoria.\n\n`;
+  p += `Responda SOMENTE com um array JSON, um objeto por item, na mesma ordem, neste formato:\n`;
+  p += `[{"index": 1, "valida": true}, {"index": 2, "valida": false}]\n`;
+  p += `"valida" deve ser exatamente true ou false.\n\n`;
+  p += `### Input:\n${JSON.stringify(items)}\n\n`;
+  p += `### Response:\n[`;
+  return p;
+}
+
+// Extrai {index -> boolean} do texto devolvido. Tenta JSON completo; se o
+// modelo cortou ou enrolou, recupera item por item com regex.
+function parseHordeVerdicts(rawText){
+  const text = "[" + String(rawText || "");
+  const out = {};
+  try{
+    const match = text.match(/\[[\s\S]*\]/);
+    if (match){
+      const arr = JSON.parse(match[0]);
+      if (Array.isArray(arr)){
+        arr.forEach(it => {
+          if (it && it.index != null) out[Number(it.index)] = (it.valida === true);
+        });
+      }
+    }
+  }catch(e){ /* cai pro regex abaixo */ }
+  if (Object.keys(out).length === 0){
+    const re = /"index"\s*:\s*(\d+)[^{}]*?"valida"\s*:\s*(true|false)/g;
+    let m;
+    while ((m = re.exec(text)) !== null){
+      out[Number(m[1])] = (m[2] === "true");
+    }
+  }
+  return out;
+}
+
+async function runHordeBatch(items, models){
+  const body = {
+    prompt: buildHordePrompt(items),
+    params: {
+      n: 1,
+      max_context_length: 2048,
+      max_length: Math.min(512, 40 + items.length * 18),
+      temperature: 0.1,
+      top_p: 0.9,
+      rep_pen: 1.0,
+      stop_sequence: ["###"]
+    }
+  };
+  if (models.length > 0) body.models = models;
+
+  const created = await hordeFetchJson("/generate/text/async", {
+    method: "POST",
+    body: JSON.stringify(body)
+  });
+  if (!created || !created.id) throw new Error("Horda IA não devolveu o id do pedido.");
+
+  const startedAt = Date.now();
+  while (true){
+    if (Date.now() - startedAt > HORDE_TIMEOUT_MS){
+      try{ await hordeFetchJson("/generate/text/status/" + created.id, { method: "DELETE" }); }catch(e){}
+      throw new Error("Horda IA demorou demais (fila cheia).");
+    }
+    await new Promise(r => setTimeout(r, HORDE_POLL_INTERVAL_MS));
+    const st = await hordeFetchJson("/generate/text/status/" + created.id, { method: "GET" });
+    if (st && st.faulted) throw new Error("Horda IA falhou ao gerar a resposta.");
+    if (st && st.done){
+      const gen = st.generations && st.generations[0];
+      if (!gen || !gen.text) throw new Error("Horda IA terminou sem texto.");
+      return parseHordeVerdicts(gen.text);
+    }
+  }
+}
+
+async function validateAnswersWithHorde(letter, playerIds, categories, answers){
+  const cells = [];
+  playerIds.forEach(pid=>{
+    categories.forEach((cat, catIdx)=>{
+      const raw = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
+      if (isHardRejectedAnswer(raw)) return;
+      if (!answerStartsWithLetter(raw, letter)) return;
+      cells.push({ pid, catIdx, categoria: categories[catIdx], resposta: raw });
+    });
+  });
+
+  if (cells.length === 0) return {}; // nada passou nos filtros locais — nem precisa perguntar pra IA
+
+  const models = await pickHordeModels();
+
+  // divide em lotes pequenos (modelos pequenos erram menos e a resposta cabe no limite)
+  const batches = [];
+  for (let i = 0; i < cells.length; i += HORDE_CELLS_PER_BATCH){
+    batches.push(cells.slice(i, i + HORDE_CELLS_PER_BATCH));
+  }
+
+  const results = await Promise.allSettled(batches.map(async (batchCells)=>{
+    const items = batchCells.map((c, i)=> ({ index: i + 1, categoria: c.categoria, resposta: c.resposta }));
+    let verdicts;
+    try{
+      verdicts = await runHordeBatch(items, models);
+    }catch(e){
+      // uma segunda tentativa só se foi problema de formato/texto, não de fila
+      if (String(e && e.message).includes("demorou demais")) throw e;
+      verdicts = await runHordeBatch(items, models);
+    }
+    if (Object.keys(verdicts).length === 0) throw new Error("Resposta da IA veio num formato que não deu pra ler.");
+    return { batchCells, verdicts };
+  }));
+
+  const validityMap = {};
+  let failed = 0;
+  let firstError = null;
+  results.forEach(r=>{
+    if (r.status !== "fulfilled"){
+      failed++;
+      if (!firstError) firstError = r.reason;
+      return;
+    }
+    const { batchCells, verdicts } = r.value;
+    batchCells.forEach((cell, i)=>{
+      // só exatamente `true` conta como válida; item ausente = inválida
+      if (verdicts[i + 1] === true) validityMap[`${cell.pid}_${cell.catIdx}`] = true;
+    });
+  });
+
+  if (failed === batches.length){
+    throw firstError || new Error("Horda IA não respondeu.");
+  }
+  if (failed > 0){
+    console.warn("Alguns lotes da Horda IA falharam:", firstError);
+    showError("reveal-ai-error", "A IA não conseguiu validar parte das respostas (" +
+      (firstError && firstError.message ? firstError.message : firstError) +
+      "). As respostas dessa parte foram marcadas como inválidas.");
+  }
+
+  return validityMap;
+}
+
+/* ============================================================================
+   Calcula e grava a pontuação da rodada a partir do veredito final
+   (computeFinalInvalidMarks). Não reavalia nada — só soma pontos.
+============================================================================ */
+async function finalizeScoresForRound(room, answers, invalidMarks){
+  const roundNum = room.currentRound;
+  const categories = room.settings.categories;
+  const players = room.players;
 
   const scores = {};
   Object.keys(players).forEach(pid => scores[pid] = 0);
 
   categories.forEach((cat, idx)=>{
-    // agrupa respostas válidas (não vazias, não marcadas como inválidas, corretas quanto à letra)
     const valuesByPlayer = {};
     Object.keys(players).forEach(pid=>{
       const key = `${pid}_${idx}`;
       const raw = (answers[pid] && answers[pid][idx]) ? answers[pid][idx].trim() : "";
-      const invalidByHost = !!state.invalidMarks[key];
-      const startsRight = raw && raw[0].toUpperCase() === room.currentLetter;
-      valuesByPlayer[pid] = (raw && startsRight && !invalidByHost) ? raw.toLowerCase() : null;
+      const isValid = raw && !invalidMarks[key];
+      valuesByPlayer[pid] = isValid ? normalizeForMatch(raw) : null;
     });
 
     const counts = {};
@@ -2030,7 +2845,7 @@ document.getElementById("btn-confirm-scores").onclick = async ()=>{
     });
 
     Object.entries(valuesByPlayer).forEach(([pid, v])=>{
-      if (!v) return; // vazio, inválido ou letra errada = 0 pontos
+      if (!v) return; // vazio ou inválido = 0 pontos
       scores[pid] += counts[v] === 1 ? 10 : 5; // única = 10, repetida = 5
     });
   });
@@ -2043,7 +2858,7 @@ document.getElementById("btn-confirm-scores").onclick = async ()=>{
   updates["status"] = "scoreboard";
 
   await db.ref("rooms/" + state.roomId).update(updates);
-};
+}
 
 /* ============================================================================
    PLACAR DA RODADA
@@ -2147,6 +2962,10 @@ document.getElementById("btn-back-home").onclick = async ()=>{
    UTILS
 ============================================================================ */
 function goHome(){
+  if (roomSelfDestructRegistered && state.roomId){
+    db.ref(`rooms/${state.roomId}`).onDisconnect().cancel();
+    roomSelfDestructRegistered = false;
+  }
   state.unsubscribers.forEach(fn=>fn());
   state.unsubscribers = [];
   if (state.roomRef) state.roomRef.off();
@@ -2166,6 +2985,7 @@ function goHome(){
   setChatSendingEnabled(true);
 
   showScreen("screen-home");
+  loadGlobalLeaderboard();
 }
 function escapeHtml(str){
   const div = document.createElement("div");

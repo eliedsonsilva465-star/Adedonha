@@ -1,0 +1,2997 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adedonha Online</title>
+
+<!-- ======================================================================
+     FIREBASE SDK (compat build — simples de usar sem bundler)
+====================================================================== -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<style>
+  :root{
+    --paper:      #f6efe1;
+    --paper-line: #d9cdb2;
+    --ink:        #2b2620;
+    --ink-soft:   #6b6153;
+    --pencil:     #c0392b;
+    --pencil-dark:#9c2c20;
+    --stamp-blue: #2c4a6b;
+    --stamp-green:#3a6b4a;
+    --paper-card: #fffdf7;
+    --danger:     #b23a2f;
+    --radius: 3px;
+    font-size: 19px;
+  }
+
+  *{ box-sizing:border-box; }
+
+  /* Modo escuro — ativado adicionando a classe "dark" na tag <html>.
+     É uma preferência puramente local (salva no localStorage do aparelho),
+     não é sincronizada com os outros jogadores da sala. */
+  .dark{
+    --paper:      #1c1a15;
+    --paper-line: #3d3829;
+    --ink:        #eee6d3;
+    --ink-soft:   #b3a890;
+    --pencil:     #e0685a;
+    --pencil-dark:#c94f41;
+    --stamp-blue: #6fa8d8;
+    --stamp-green:#6fbf8a;
+    --paper-card: #26231b;
+    --danger:     #e2685c;
+  }
+  .dark .reveal-table th{ background:#3a3527; }
+  .dark td.marked-invalid{ background:#4a2c28; }
+  .dark .config-warning{ background:#3a3218; border-color:#7a6a2a; color:#f0dfa0; }
+  .dark .config-warning code{ background:#2a2510; }
+
+  html,body{
+    margin:0; padding:0; min-height:100%;
+    background:
+      repeating-linear-gradient(var(--paper) 0px, var(--paper) 27px, var(--paper-line) 28px),
+      var(--paper);
+    color:var(--ink);
+    font-family: 'Courier New', ui-monospace, Consolas, monospace;
+  }
+
+  #app{
+    max-width:520px;
+    margin:0 auto;
+    padding:24px 18px 60px;
+    min-height:100vh;
+  }
+
+  .screen{ display:none; animation: fadeIn .25s ease; }
+  .screen.active{ display:block; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  h1.brand{
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-weight:700;
+    font-style:italic;
+    font-size:3.4rem;
+    text-align:center;
+    color:var(--pencil);
+    margin: 10px 0 2px;
+    letter-spacing:.5px;
+    transform: rotate(-1.2deg);
+  }
+  .brand-sub{
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:.95rem;
+    margin-bottom:30px;
+    letter-spacing:1px;
+  }
+  .version-tag{
+    position:fixed;
+    bottom:8px; left:12px;
+    font-size:.7rem;
+    color:var(--ink-soft);
+    opacity:.6;
+    z-index:40;
+  }
+
+  .card{
+    background:var(--paper-card);
+    border:1px solid var(--paper-line);
+    border-radius:var(--radius);
+    box-shadow: 2px 3px 0 rgba(43,38,32,.08);
+    padding:24px;
+    margin-bottom:18px;
+  }
+
+  label{
+    display:block;
+    font-size:.85rem;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    color:var(--ink-soft);
+    margin-bottom:7px;
+  }
+
+  input[type=text], input[type=password], input[type=number], select{
+    width:100%;
+    font-family:inherit;
+    font-size:1.15rem;
+    padding:13px 10px;
+    border:none;
+    border-bottom:2px solid var(--ink);
+    background:transparent;
+    color:var(--ink);
+    margin-bottom:18px;
+    outline:none;
+  }
+  input:focus, select:focus{ border-bottom-color:var(--pencil); }
+
+  button{
+    font-family:inherit;
+    cursor:pointer;
+    border:none;
+    border-radius:var(--radius);
+  }
+
+  .btn{
+    display:block;
+    width:100%;
+    padding:17px 18px;
+    font-size:1.1rem;
+    font-weight:700;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+    background:var(--ink);
+    color:var(--paper);
+    margin-bottom:12px;
+    transition: transform .08s ease;
+  }
+  .btn:active{ transform: scale(.98); }
+  .btn:disabled{ opacity:.35; cursor:not-allowed; }
+  .btn-primary{ background:var(--pencil); }
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink);
+    border:2px solid var(--ink);
+    padding:15px 18px;
+  }
+  .btn-danger{ background:var(--danger); }
+  .btn-sm{ padding:10px 14px; font-size:.9rem; width:auto; display:inline-block; margin-right:8px; }
+
+  .row{ display:flex; gap:10px; }
+  .row > *{ flex:1; }
+
+  .back-link{
+    display:inline-block;
+    color:var(--ink-soft);
+    font-size:.8rem;
+    margin-bottom:16px;
+    text-decoration:none;
+    cursor:pointer;
+  }
+  .back-link:hover{ color:var(--pencil); }
+
+  /* Links de texto dentro de frases (ex: "Esqueceu a senha? Entrar") —
+     usa a cor de destaque do tema em vez do azul padrão do navegador,
+     que fica com contraste ruim no modo escuro. */
+  a{ color:var(--pencil); font-weight:700; text-decoration:underline; }
+  a:hover, a:active{ color:var(--pencil-dark); }
+
+  .stamp{
+    display:inline-block;
+    border:2px solid var(--stamp-blue);
+    color:var(--stamp-blue);
+    padding:4px 10px;
+    font-weight:700;
+    letter-spacing:2px;
+    transform: rotate(-2deg);
+    border-radius:2px;
+    font-size:.85rem;
+  }
+
+  .room-code-box{
+    text-align:center;
+    padding:18px;
+    margin-bottom:16px;
+  }
+  .room-code{
+    font-size:3.1rem;
+    font-weight:700;
+    letter-spacing:7px;
+    color:var(--pencil);
+  }
+  .room-meta{ color:var(--ink-soft); font-size:.95rem; margin-top:6px; }
+
+  .player-list{ list-style:none; padding:0; margin:0; }
+  .player-list li{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:13px 4px;
+    border-bottom:1px dashed var(--paper-line);
+    font-size:1.1rem;
+  }
+  .player-list li:last-child{ border-bottom:none; }
+  .player-name{ font-weight:700; }
+  .tag{
+    font-size:.78rem;
+    text-transform:uppercase;
+    padding:3px 9px;
+    border-radius:10px;
+    letter-spacing:.5px;
+    margin-left:6px;
+  }
+  .tag-host{ background:var(--stamp-blue); color:#fff; }
+  .tag-ready{ background:var(--stamp-green); color:#fff; }
+  .tag-wait{ background:#e3d9c2; color:var(--ink-soft); }
+  .tag-off{ background:var(--danger); color:#fff; }
+  .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+  .dot-on{ background:var(--stamp-green); }
+  .dot-off{ background:var(--danger); }
+
+  .settings-grid{ display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+
+  .chips{ display:flex; flex-wrap:wrap; gap:9px; margin-bottom:16px; }
+  .chip{
+    padding:9px 15px;
+    border:2px solid var(--paper-line);
+    border-radius:18px;
+    font-size:.92rem;
+    cursor:pointer;
+    user-select:none;
+  }
+  .chip.on{ border-color:var(--pencil); background:var(--pencil); color:#fff; }
+  .avatar-scroll-row{
+    display:flex; flex-wrap:nowrap; gap:9px;
+    overflow-x:auto; -webkit-overflow-scrolling:touch;
+    padding:4px 2px 12px;
+    margin-bottom:16px;
+  }
+  .avatar-chip{
+    flex-shrink:0;
+    width:52px; height:52px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.5rem;
+    border:2px solid var(--paper-line);
+    border-radius:50%;
+    cursor:pointer;
+    user-select:none;
+  }
+  .avatar-chip.on{ border-color:var(--pencil); background:var(--pencil); }
+  .avatar-img{ width:100%; height:100%; border-radius:50%; object-fit:cover; }
+  .avatar-inline-img{ width:1.1rem; height:1.1rem; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:6px; }
+  .avatar-inline-img-chat{ width:1rem; height:1rem; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:4px; }
+  .recent-room-btn{
+    display:flex; justify-content:space-between; align-items:center;
+    width:100%; padding:12px 14px; margin-bottom:8px;
+    background:var(--paper); border:1px solid var(--paper-line); border-radius:var(--radius);
+    font-family:inherit; font-size:.95rem; cursor:pointer; color:var(--ink);
+  }
+  .add-category-row{ display:flex; gap:8px; margin-bottom:18px; }
+  .add-category-row input{ margin-bottom:0; flex:1; }
+  .add-category-row button{
+    flex-shrink:0; width:auto; margin-bottom:0;
+    padding:0 18px; font-size:.85rem;
+  }
+
+  .letter-hero{
+    text-align:center;
+    margin: 6px 0 18px;
+  }
+  .letter-hero .big-letter{
+    font-family:Georgia, serif;
+    font-size:6.5rem;
+    font-weight:700;
+    color:var(--pencil);
+    line-height:1;
+  }
+  .timer{
+    font-size:2.2rem;
+    font-weight:700;
+    text-align:center;
+    margin-bottom:8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer.low{ color:var(--danger); }
+  .timer-bar-track{
+    height:9px; background:var(--paper-line); border-radius:4px; overflow:hidden; margin-bottom:24px;
+  }
+  .timer-bar-fill{ height:100%; background:var(--pencil); transition:width 1s linear; }
+
+  .cat-input label{ margin-bottom:4px; font-size:.95rem; }
+  .cat-input input{ margin-bottom:16px; font-size:1.25rem; padding:14px 10px; }
+  .cat-input input:disabled{ color:var(--ink-soft); border-bottom-color:var(--paper-line); }
+
+  .stop-btn{
+    background:var(--danger);
+    font-size:1.4rem;
+    padding:22px;
+  }
+
+  .countdown-num{
+    text-align:center;
+    font-size:7rem;
+    font-weight:700;
+    color:var(--pencil);
+    font-family:Georgia, serif;
+  }
+
+  .reveal-table{ width:100%; border-collapse:collapse; font-size:1rem; }
+  .reveal-table th, .reveal-table td{
+    border:1px solid var(--paper-line);
+    padding:9px 8px;
+    text-align:left;
+    vertical-align:top;
+  }
+  .reveal-table th{ background:#efe6d2; font-size:.82rem; text-transform:uppercase; }
+  td.marked-invalid{ text-decoration:line-through; color:var(--ink-soft); background:#fbeae8; }
+
+  .score-list{ list-style:none; padding:0; margin:0; }
+  .score-list li{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:13px 4px; border-bottom:1px dashed var(--paper-line);
+    font-size:1.1rem;
+  }
+  .score-list li:first-child .rank{ color:var(--pencil); }
+  .rank{ font-weight:700; width:26px; display:inline-block; }
+  .points{ font-weight:700; font-variant-numeric: tabular-nums; }
+
+  .status-banner{
+    text-align:center;
+    padding:11px;
+    font-size:.9rem;
+    letter-spacing:.5px;
+    border-radius:var(--radius);
+    margin-bottom:16px;
+  }
+  .status-connected{ background:#e2ede4; color:var(--stamp-green); }
+  .status-disconnected{ background:#f6dedb; color:var(--danger); }
+
+  .error-msg{
+    background:#f6dedb; color:var(--danger);
+    padding:10px 12px; border-radius:var(--radius);
+    font-size:.82rem; margin-bottom:14px;
+    display:none;
+  }
+  .error-msg.show{ display:block; }
+
+  .hint{ color:var(--ink-soft); font-size:.9rem; margin-top:-6px; margin-bottom:14px; }
+
+  .config-warning{
+    background:#fdf1c9; border:1px solid #e0c25a; color:#5a4a12;
+    padding:14px; border-radius:var(--radius); font-size:.8rem; margin-bottom:18px; line-height:1.5;
+  }
+  .config-warning code{ background:#fff9e6; padding:1px 4px; border-radius:2px; }
+
+  .center{ text-align:center; }
+
+  /* ===================== BOTÕES FLUTUANTES ===================== */
+  .floating-btn{
+    position:fixed;
+    z-index:50;
+    width:54px; height:54px;
+    border-radius:50%;
+    background:var(--ink);
+    color:var(--paper);
+    font-size:1.5rem;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:2px 3px 8px rgba(0,0,0,.25);
+    cursor:pointer;
+    border:none;
+  }
+  #chat-toggle-btn{ bottom:22px; right:22px; }
+  #dark-mode-toggle{
+    top:18px; right:18px; width:46px; height:46px; font-size:1.2rem;
+    background:var(--paper-card); color:var(--ink); border:2px solid var(--ink);
+  }
+  #chat-badge{
+    position:absolute; top:-4px; right:-4px;
+    background:var(--danger); color:#fff; font-size:.72rem; font-weight:700;
+    border-radius:50%; width:22px; height:22px;
+    display:none; align-items:center; justify-content:center;
+  }
+
+  /* ===================== CHAT ===================== */
+  .chat-panel{
+    position:fixed;
+    bottom:0; right:0; left:0;
+    max-width:520px;
+    margin:0 auto;
+    height:62vh;
+    background:var(--paper-card);
+    border-top:2px solid var(--ink);
+    border-radius:14px 14px 0 0;
+    z-index:60;
+    display:flex; flex-direction:column;
+    box-shadow:0 -4px 16px rgba(0,0,0,.25);
+    transform: translateY(110%);
+    transition: transform .25s ease;
+  }
+  .chat-panel.open{ transform: translateY(0); }
+  .chat-header{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:16px 20px; border-bottom:1px solid var(--paper-line);
+    font-weight:700; font-size:1.05rem;
+  }
+  .chat-header button{ background:none; border:none; font-size:1.3rem; cursor:pointer; color:var(--ink); }
+  .slow-mode-badge{
+    font-size:.6rem; text-transform:uppercase; letter-spacing:1px;
+    font-weight:400; color:var(--ink-soft); margin-left:8px;
+  }
+  .chat-avatar{ margin-right:4px; }
+  .player-avatar{ margin-right:6px; font-size:1.15rem; }
+  .chat-messages{
+    flex:1; overflow-y:auto; padding:16px 20px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .chat-msg{ font-size:1rem; line-height:1.45; }
+  .chat-msg .chat-name{ font-weight:700; color:var(--pencil); }
+  .chat-msg.own .chat-name{ color:var(--stamp-blue); }
+  .chat-time{ font-size:.75rem; color:var(--ink-soft); margin-left:6px; }
+  .chat-msg-system{ font-style:italic; }
+  .chat-system-name{ color:#e6c229; font-weight:700; }
+  .chat-system-offline{ color:var(--danger); font-weight:700; }
+  .chat-warning-label{ color:var(--danger); font-weight:700; }
+  .chat-warning-text{ color:var(--danger); font-weight:700; }
+
+  .chat-quick-reactions{
+    display:flex; gap:4px; padding:8px 16px;
+    overflow-x:auto; border-top:1px solid var(--paper-line);
+  }
+  .quick-emoji{
+    font-size:1.5rem; background:none; border:none; cursor:pointer;
+    padding:4px 6px; flex-shrink:0; line-height:1;
+  }
+  .quick-emoji:active{ transform:scale(1.2); }
+  .chat-input-row{
+    display:flex; gap:10px; padding:14px 16px; border-top:1px solid var(--paper-line);
+  }
+  .chat-input-row input{ margin-bottom:0; flex:1; font-size:1.05rem; padding:12px 10px; }
+  .chat-input-row button{ width:auto; margin-bottom:0; padding:0 18px; font-size:.9rem; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <h1 class="brand">Adedonha</h1>
+  <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
+  <span class="version-tag">v2.6.0</span>
+
+  <div id="config-warning" class="config-warning" style="display:none;"></div>
+
+  <!-- ================= HOME ================= -->
+  <div class="screen active" id="screen-home">
+
+    <!-- Etapa 1: login (conta própria usuário/senha, ou sem login) -->
+    <div class="card" id="mp-login-section">
+      <div class="row" style="margin-bottom:18px;">
+        <button class="btn btn-primary" id="tab-signup">Criar conta</button>
+        <button class="btn btn-ghost" id="tab-login">Entrar</button>
+      </div>
+
+      <!-- Criar conta -->
+      <div id="signup-form">
+        <label for="signup-username">Nome de usuário</label>
+        <input type="text" id="signup-username" maxlength="20" placeholder="Ex: Silva" autocomplete="username">
+        <p class="hint" style="margin-top:-12px;">3 a 20 letras/números, sem espaço ou acento</p>
+        <label for="signup-password">Senha</label>
+        <input type="password" id="signup-password" maxlength="64" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+        <label for="signup-confirm-password">Confirmar senha</label>
+        <input type="password" id="signup-confirm-password" maxlength="64" placeholder="Repita a senha" autocomplete="new-password">
+        <label for="signup-email">E-mail (opcional)</label>
+        <input type="email" id="signup-email" maxlength="80" placeholder="Pra recuperar a senha depois" autocomplete="email">
+        <p class="hint">Sem e-mail, se você esquecer a senha não tem como recuperar a conta.</p>
+        <button class="btn btn-primary" id="btn-signup">Criar conta</button>
+        <p class="hint center">Já possui uma conta? <a href="#" id="link-goto-login">Entrar</a></p>
+      </div>
+
+      <!-- Entrar -->
+      <div id="login-form" style="display:none;">
+        <label for="login-username">Nome de usuário ou e-mail</label>
+        <input type="text" id="login-username" maxlength="80" placeholder="Ex: Silva" autocomplete="username">
+        <label for="login-password-field">Senha</label>
+        <input type="password" id="login-password-field" maxlength="64" placeholder="Sua senha" autocomplete="current-password">
+        <button class="btn btn-primary" id="btn-login-account">Entrar</button>
+        <p class="hint center">Não possui uma conta? <a href="#" id="link-goto-signup">Criar conta</a></p>
+        <p class="hint center">Esqueceu a senha? <a href="#" id="link-goto-forgot">Recuperar com e-mail</a></p>
+      </div>
+
+      <!-- Esqueci minha senha -->
+      <div id="forgot-form" style="display:none;">
+        <label for="forgot-email">E-mail cadastrado na conta</label>
+        <input type="email" id="forgot-email" maxlength="80" placeholder="O e-mail que você colocou ao criar a conta" autocomplete="email">
+        <p class="hint">Só funciona se você cadastrou um e-mail ao criar a conta.</p>
+        <button class="btn btn-primary" id="btn-forgot-password">Enviar link de redefinição</button>
+        <p class="hint center"><a href="#" id="link-goto-login-from-forgot">‹ voltar para Entrar</a></p>
+      </div>
+
+      <p class="error-msg" id="login-error"></p>
+      <p class="hint" id="login-info" style="display:none; color:var(--stamp-green); font-weight:700;"></p>
+
+      <div style="border-top:1px dashed var(--paper-line); margin:18px 0; padding-top:16px;">
+        <button class="btn btn-ghost" id="btn-anon-login">Jogar sem login</button>
+        <p class="hint" style="margin-top:4px; margin-bottom:0;">Jogando sem conta, você não aparece no placar global.</p>
+      </div>
+
+      <p class="hint center" style="margin-top:10px;"><a href="#" id="link-how-to-play">❓ Como jogar</a></p>
+    </div>
+
+    <!-- Etapa 2: nome, avatar e ações (só aparece depois do login) -->
+    <div class="card" id="mp-profile-section" style="display:none;">
+      <div id="mp-account-info" style="display:none; margin-bottom:16px;">
+        <p class="hint" id="mp-account-label" style="margin-bottom:0;"></p>
+        <p class="hint" id="mp-account-stats" style="margin-top:2px;"></p>
+        <button class="btn-sm btn-ghost" id="btn-logout" style="margin-top:6px;">Sair da conta</button>
+        <button class="btn-sm btn-ghost" id="btn-show-change-password" style="margin-top:6px;">Trocar senha</button>
+      </div>
+
+      <div id="change-password-form" style="display:none; margin-bottom:16px; padding-bottom:16px; border-bottom:1px dashed var(--paper-line);">
+        <label for="change-password-current">Senha atual</label>
+        <input type="password" id="change-password-current" maxlength="64" placeholder="Sua senha atual" autocomplete="current-password">
+        <label for="change-password-new">Nova senha</label>
+        <input type="password" id="change-password-new" maxlength="64" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+        <label for="change-password-confirm">Confirmar nova senha</label>
+        <input type="password" id="change-password-confirm" maxlength="64" placeholder="Repita a nova senha" autocomplete="new-password">
+        <button class="btn btn-primary" id="btn-do-change-password">Salvar nova senha</button>
+        <p class="error-msg" id="change-password-error"></p>
+        <p class="hint" id="change-password-info" style="display:none; color:var(--stamp-green); font-weight:700;"></p>
+      </div>
+      <label for="input-name">Seu nome</label>
+      <input type="text" id="input-name" maxlength="20" placeholder="Ex: Gustavo">
+      <label>Escolha seu avatar</label>
+      <div class="avatar-scroll-row" id="avatar-picker"></div>
+      <div class="row">
+        <button class="btn btn-primary" id="btn-goto-create">Criar sala</button>
+        <button class="btn btn-ghost" id="btn-goto-join">Entrar na sala</button>
+      </div>
+      <div id="mp-recent-rooms" style="display:none; margin-top:18px;">
+        <label>Salas recentes</label>
+        <div id="mp-recent-rooms-list"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="stamp">🏆 PLACAR GLOBAL</span>
+      <ul class="score-list" id="global-leaderboard-list" style="margin-top:14px;"></ul>
+      <p class="hint" id="global-leaderboard-empty" style="display:none; margin-top:8px;">Ainda não tem ninguém no ranking. Crie uma conta pra ser o primeiro!</p>
+      <p class="hint" id="global-leaderboard-anon-note" style="display:none; color:var(--pencil); font-weight:700; margin-top:10px;">Crie uma conta ou entre numa pra aparecer no placar global.</p>
+    </div>
+  </div>
+
+  <!-- ================= CREATE ROOM ================= -->
+  <div class="screen" id="screen-create">
+    <a class="back-link" data-back="screen-home">‹ voltar</a>
+    <div class="card">
+      <div class="error-msg" id="create-error"></div>
+      <label for="create-password">Senha da sala</label>
+      <input type="text" id="create-password" maxlength="12" placeholder="Escolha uma senha">
+      <label for="create-maxplayers">Limite de jogadores</label>
+      <select id="create-maxplayers">
+        <option value="2">2 jogadores</option>
+        <option value="3">3 jogadores</option>
+        <option value="4" selected>4 jogadores</option>
+        <option value="5">5 jogadores</option>
+        <option value="6">6 jogadores</option>
+        <option value="8">8 jogadores</option>
+        <option value="10">10 jogadores</option>
+      </select>
+      <button class="btn btn-primary" id="btn-create-room">Criar sala</button>
+    </div>
+  </div>
+
+  <!-- ================= JOIN ROOM ================= -->
+  <div class="screen" id="screen-join">
+    <a class="back-link" data-back="screen-home">‹ voltar</a>
+    <div class="card">
+      <div class="error-msg" id="join-error"></div>
+      <label for="join-roomid">ID da sala</label>
+      <input type="text" id="join-roomid" maxlength="6" style="text-transform:uppercase;" placeholder="Ex: A7K92">
+      <label for="join-password">Senha da sala</label>
+      <input type="text" id="join-password" maxlength="12" placeholder="Senha">
+      <button class="btn btn-primary" id="btn-join-room">Entrar na sala</button>
+    </div>
+  </div>
+
+  <!-- ================= LOBBY ================= -->
+  <div class="screen" id="screen-lobby">
+    <div id="lobby-status-banner" class="status-banner status-connected">conectado</div>
+
+    <div class="card room-code-box">
+      <div class="room-code" id="lobby-room-code">-----</div>
+      <div class="room-meta" id="lobby-room-meta">senha: ---- · 0/0 jogadores</div>
+      <button class="btn btn-ghost btn-sm" id="btn-copy-room-link" style="margin-top:12px;">Copiar link da sala</button>
+    </div>
+
+    <div class="card">
+      <label>Jogadores</label>
+      <ul class="player-list" id="lobby-player-list"></ul>
+    </div>
+
+    <div class="card" id="lobby-host-settings" style="display:none;">
+      <label>Configurações (host)</label>
+      <div class="settings-grid">
+        <div>
+          <label for="lobby-rounds">Rodadas</label>
+          <select id="lobby-rounds">
+            <option value="3">3</option>
+            <option value="5" selected>5</option>
+            <option value="7">7</option>
+            <option value="10">10</option>
+          </select>
+        </div>
+        <div>
+          <label for="lobby-roundtime">Tempo por rodada</label>
+          <select id="lobby-roundtime">
+            <option value="15">15s</option>
+            <option value="30">30s</option>
+            <option value="45">45s</option>
+            <option value="60" selected>60s</option>
+            <option value="90">90s</option>
+            <option value="120">2 min</option>
+            <option value="150">2:30 min</option>
+            <option value="180">3 min</option>
+            <option value="240">4 min</option>
+            <option value="300">5 min</option>
+          </select>
+        </div>
+      </div>
+      <label>Categorias</label>
+      <div class="chips" id="lobby-categories"></div>
+      <div class="add-category-row">
+        <input type="text" id="lobby-new-category" maxlength="24" placeholder="Novo tema (ex: Nome de escola)">
+        <button class="btn btn-ghost" id="btn-add-category">Adicionar</button>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-toggle-ready">Estou pronto</button>
+    <button class="btn btn-primary" id="btn-start-game" style="display:none;">Iniciar partida</button>
+    <button class="btn btn-ghost" id="btn-leave-room">Sair da sala</button>
+  </div>
+
+  <!-- ================= COUNTDOWN ================= -->
+  <div class="screen" id="screen-countdown">
+    <div class="card center" style="padding:40px 20px;">
+      <p style="color:var(--ink-soft); text-transform:uppercase; letter-spacing:1px; font-size:.8rem;">a partida vai começar</p>
+      <div class="countdown-num" id="countdown-number">3</div>
+    </div>
+  </div>
+
+  <!-- ================= GAME ================= -->
+  <div class="screen" id="screen-game">
+    <div id="game-status-banner" class="status-banner status-connected">conectado</div>
+    <div class="card">
+      <div class="letter-hero">
+        <div class="hint" style="margin-bottom:2px;" id="game-round-label">RODADA 1 DE 5</div>
+        <div class="big-letter" id="game-letter">A</div>
+      </div>
+      <div class="timer" id="game-timer">00:60</div>
+      <div class="timer-bar-track"><div class="timer-bar-fill" id="game-timer-bar" style="width:100%;"></div></div>
+
+      <div id="game-categories"></div>
+
+      <button class="btn stop-btn" id="btn-stop">STOP!</button>
+      <p class="hint center" id="game-wait-msg" style="display:none;">Aguardando os outros jogadores...</p>
+    </div>
+  </div>
+
+  <!-- ================= REVEAL / VALIDATION ================= -->
+  <div class="screen" id="screen-reveal">
+    <div class="card">
+      <span class="stamp">RESPOSTAS</span>
+      <div style="overflow-x:auto; margin-top:14px;">
+        <table class="reveal-table" id="reveal-table"></table>
+      </div>
+      <p class="hint center" id="reveal-status-msg">Revelando respostas...</p>
+      <p class="error-msg" id="reveal-ai-error"></p>
+    </div>
+
+    <div class="card" id="reveal-ai-verify-card">
+      <label>Texto para conferência (ex: colar numa IA)</label>
+      <textarea id="ai-verify-text" readonly rows="7" style="width:100%; font-family:inherit; font-size:.95rem; padding:12px; border:1px solid var(--paper-line); background:var(--paper); color:var(--ink); border-radius:var(--radius); resize:vertical;"></textarea>
+      <button class="btn btn-ghost" id="btn-copy-ai-text" style="margin-top:12px;">Copiar texto</button>
+    </div>
+  </div>
+
+  <!-- ================= SCOREBOARD ================= -->
+  <div class="screen" id="screen-scoreboard">
+    <div class="card">
+      <span class="stamp" id="scoreboard-title">PLACAR</span>
+      <ul class="score-list" id="scoreboard-list" style="margin-top:14px;"></ul>
+    </div>
+    <button class="btn btn-primary" id="btn-next-round" style="display:none;">Próxima rodada</button>
+    <p class="hint center" id="scoreboard-wait-msg" style="display:none;">Aguardando o host iniciar a próxima rodada...</p>
+  </div>
+
+  <!-- ================= FINAL ================= -->
+  <div class="screen" id="screen-final">
+    <div class="card center">
+      <span class="stamp">FIM DE JOGO</span>
+      <h2 id="final-winner" style="font-family:Georgia,serif; color:var(--pencil);"></h2>
+      <ul class="score-list" id="final-list" style="text-align:left; margin-top:14px;"></ul>
+    </div>
+    <button class="btn btn-primary" id="btn-play-again" style="display:none;">Jogar de novo (mesmo grupo)</button>
+    <button class="btn btn-ghost" id="btn-back-home">Voltar ao início</button>
+  </div>
+
+</div>
+
+<!-- ===================== MODO ESCURO (sempre visível) ===================== -->
+<button class="floating-btn" id="dark-mode-toggle" title="Alternar modo escuro">🌙</button>
+
+<!-- ===================== TUTORIAL "COMO JOGAR" ===================== -->
+<div class="chat-panel" id="howtoplay-panel">
+  <div class="chat-header">
+    <span>❓ Como jogar</span>
+    <button id="howtoplay-close-btn">✕</button>
+  </div>
+  <div class="chat-messages" style="line-height:1.6;">
+    <p><strong>Objetivo:</strong> uma letra é sorteada e todo mundo tem que preencher as categorias (Nome, Animal, Cor, etc.) com uma palavra que comece com aquela letra, antes do tempo acabar.</p>
+    <p><strong>STOP:</strong> quando você terminar de preencher tudo, o botão libera e você pode apertar STOP — isso encerra a rodada pra todo mundo na hora.</p>
+    <p><strong>Pontuação:</strong> resposta válida e única = 10 pontos. Resposta válida mas repetida com outro jogador = 5 pontos. Em branco, inválida ou com letra errada = 0.</p>
+    <p><strong>Host:</strong> quem cria a sala escolhe quantas rodadas, o tempo e as categorias, além de iniciar cada rodada e validar as respostas no final.</p>
+    <p><strong>Sala:</strong> compartilhe o ID e a senha (ou o link direto) com os amigos pra eles entrarem. Uma sala fecha sozinha depois de 30 minutos ou quando fica vazia.</p>
+  </div>
+</div>
+
+<!-- ===================== CHAT (visível só quando dentro de uma sala) ===================== -->
+<button class="floating-btn" id="chat-toggle-btn" title="Chat da sala" style="display:none;">
+  💬
+  <span id="chat-badge"></span>
+</button>
+<div class="chat-panel" id="chat-panel">
+  <div class="chat-header">
+    <span>Chat da sala <span class="slow-mode-badge">Slow Mode</span></span>
+    <button id="chat-close-btn">✕</button>
+  </div>
+  <div class="chat-messages" id="chat-messages"></div>
+  <div class="chat-quick-reactions" id="chat-quick-reactions">
+    <button class="quick-emoji" data-emoji="😂">😂</button>
+    <button class="quick-emoji" data-emoji="😭">😭</button>
+    <button class="quick-emoji" data-emoji="😎">😎</button>
+    <button class="quick-emoji" data-emoji="🔥">🔥</button>
+    <button class="quick-emoji" data-emoji="👏">👏</button>
+    <button class="quick-emoji" data-emoji="😱">😱</button>
+    <button class="quick-emoji" data-emoji="🤔">🤔</button>
+    <button class="quick-emoji" data-emoji="👍">👍</button>
+    <button class="quick-emoji" data-emoji="🎉">🎉</button>
+    <button class="quick-emoji" data-emoji="😅">😅</button>
+    <button class="quick-emoji" data-emoji="💀">💀</button>
+  </div>
+  <div class="chat-input-row">
+    <input type="text" id="chat-input" maxlength="200" placeholder="Escreva uma mensagem...">
+    <button class="btn btn-primary" id="chat-send-btn">Enviar</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   ADEDONHA MULTIPLAYER — CONFIGURAÇÃO DO FIREBASE
+   ----------------------------------------------------------------------------
+   Insira aqui as credenciais do SEU projeto Firebase (Console do Firebase >
+   Configurações do projeto > Geral > "Seus apps" > Configuração do SDK).
+
+   Sem essas credenciais o app NÃO funciona em multiplayer real — ele vai
+   mostrar um aviso na tela e impedir a criação/entrada em salas, porque
+   fingir multiplayer com localStorage não conecta dispositivos diferentes.
+============================================================================ */
+const firebaseConfig = {
+  apiKey:            "AIzaSyCBi6E4IBg8lUieLjm2yzr9cP6a1RDO8aM",
+  authDomain:        "adedonha-65a1d.firebaseapp.com",
+  databaseURL:       "https://adedonha-65a1d-default-rtdb.firebaseio.com",
+  projectId:         "adedonha-65a1d",
+  storageBucket:     "adedonha-65a1d.firebasestorage.app",
+  messagingSenderId: "34153847559",
+  appId:             "1:34153847559:web:8f109b00d04124d3b083a2"
+};
+
+/* ============================================================================
+   REGRAS DE SEGURANÇA — FIREBASE REALTIME DATABASE (com Authentication)
+   ----------------------------------------------------------------------------
+   Cole isto em Console do Firebase > Realtime Database > Regras, substituindo
+   o que estava lá. O nó raiz da sala tem leitura/escrita liberada para
+   qualquer usuário autenticado (necessário porque criar a sala escreve tudo
+   de uma vez) — mas a pontuação continua protegida de verdade por uma regra
+   ".validate", sempre aplicada independente de qualquer permissão mais ampla
+   dada lá em cima:
+    - só o HOST pode alterar o campo "score" de qualquer jogador,
+    - só o HOST pode escrever em "rounds/{n}/scores".
+   O nó "users/{uid}" guarda as estatísticas pessoais — qualquer autenticado
+   pode LER (é o que alimenta o placar), mas só o dono da conta pode escrever
+   nos próprios dados. O nó "leaderboard/{uid}" é a versão pública/resumida
+   dessas estatísticas, usada na tela inicial — leitura é aberta pra qualquer
+   um (nem precisa estar logado pra ver o placar), escrita só pelo dono.
+
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        "players": {
+          "$playerId": {
+            ".validate": "!newData.exists() || !data.exists() || newData.child('score').val() === data.child('score').val() || root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
+          }
+        },
+        "rounds": {
+          "$roundNum": {
+            "scores": {
+              ".validate": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
+            }
+          }
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && $uid === auth.uid"
+      }
+    },
+    "leaderboard": {
+      ".read": true,
+      ".indexOn": ["totalScore"],
+      "$uid": {
+        ".write": "auth != null && $uid === auth.uid"
+      }
+    }
+  }
+}
+
+   Por que "players/$playerId" tem uma regra a mais (.validate): a pontuação
+   (score) só pode mudar se quem está escrevendo for o host da sala — mesmo
+   que o próprio jogador esteja atualizando outro campo do seu registro (tipo
+   "ready" ou "avatar") ao mesmo tempo, o Firebase rejeita a escrita inteira
+   se o score vier diferente do valor salvo e quem escreveu não for o host.
+
+   Se depois de colar isso algum botão do jogo voltar a dar PERMISSION_DENIED,
+   me mande a mensagem de erro exata que eu ajusto a regra correspondente.
+============================================================================ */
+
+const CATEGORY_POOL = ["Nome","Animal","Cor","Fruta","Objeto","País","Profissão","Comida","Filme/Série","Marca"];
+const LETTERS = "ABCDEFGHIJLMNOPQRSTUV".split(""); // sem K,W,X,Y,Z (mais raras em PT-BR)
+const TEMPO_OFFLINE_SEGUNDOS = 15; /*TEMPO OFFLINE AQUI*/ // segundos desconectado antes de ser removido automaticamente da sala
+const CHAT_SLOW_MODE_MS = 5000; // intervalo mínimo entre mensagens de um mesmo jogador no chat
+const SALA_TEMPO_MAXIMO_MINUTOS = 30; /*TEMPO MAXIMO DA SALA*/ // minutos até a sala fechar e ser apagada automaticamente
+const HORDE_API_KEY = "ihHzsQUqxjDg4935grlbbw";
+const HORDE_BASE_URL = "https://aihorde.net/api/v2";
+const HORDE_CLIENT_AGENT = "AdedonhaOnline:2.6.0:anonymous";
+const HORDE_TIMEOUT_MS = 75000;        // tempo máximo esperando a fila da Horda por lote
+const HORDE_POLL_INTERVAL_MS = 2500;   // de quanto em quanto tempo consulta o status
+const HORDE_CELLS_PER_BATCH = 15;      // quantas respostas vão em cada pedido à IA
+const AVATAR_POOL = ["🦊","🐱","🐶","🐼","🦁","🐸","🐧","🦄","🐵","🐯",
+  "😎","🥶","😈","🥷","👑","🐺","🐉","🦅","🦂","🦈",
+  "👽","🤖","💀","👻","👾","🗿","💎","🔥","⚡","🎭",
+  "🧙","🧛","🦹","🦸","🎃","🤠"];
+
+let firebaseReady = false;
+let db = null;
+let auth = null;
+
+function initFirebase(){
+  const missing = Object.values(firebaseConfig).some(v => String(v).startsWith("COLE_AQUI"));
+  if (missing){
+    const warn = document.getElementById("config-warning");
+    warn.style.display = "block";
+    warn.innerHTML = "<strong>Configuração do Firebase pendente.</strong><br>" +
+      "Para o multiplayer funcionar entre dispositivos diferentes, abra este " +
+      "arquivo e preencha o objeto <code>firebaseConfig</code> (linha ~340) com as " +
+      "credenciais do seu projeto no console do Firebase Realtime Database. " +
+      "Até lá, criar/entrar em salas fica desabilitado.";
+    document.getElementById("btn-create-room").disabled = true;
+    document.getElementById("btn-join-room").disabled = true;
+    document.getElementById("btn-signup").disabled = true;
+    document.getElementById("btn-login-account").disabled = true;
+    document.getElementById("btn-anon-login").disabled = true;
+    return;
+  }
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+  auth = firebase.auth();
+  firebaseReady = true;
+}
+initFirebase();
+
+/* ============================================================================
+   MODO ESCURO — preferência local, salva no localStorage do aparelho.
+   Não é sincronizada com os outros jogadores da sala.
+============================================================================ */
+function applyDarkMode(enabled){
+  document.documentElement.classList.toggle("dark", enabled);
+  document.getElementById("dark-mode-toggle").textContent = enabled ? "☀️" : "🌙";
+  localStorage.setItem("adedonha_dark_mode", enabled ? "1" : "0");
+}
+document.getElementById("dark-mode-toggle").onclick = ()=>{
+  applyDarkMode(!document.documentElement.classList.contains("dark"));
+};
+applyDarkMode(localStorage.getItem("adedonha_dark_mode") === "1");
+
+/* ============================================================================
+   LINK DIRETO PARA A SALA (?sala=ID&convite=TOKEN)
+   O link nunca carrega a senha em texto puro — só um token aleatório
+   vinculado à sala no Firebase. Quem abre o link tem a senha preenchida
+   automaticamente pelo app (depois de validar o token), sem ela nunca
+   aparecer na URL ou no histórico do navegador.
+============================================================================ */
+let pendingRoomIdFromLink = null;
+let pendingInviteTokenFromLink = null;
+(function checkUrlForRoomLink(){
+  const params = new URLSearchParams(window.location.search);
+  const sala = params.get("sala");
+  const convite = params.get("convite");
+  if (sala) pendingRoomIdFromLink = sala.trim().toUpperCase();
+  if (convite) pendingInviteTokenFromLink = convite.trim();
+  if (pendingRoomIdFromLink) showScreen("screen-home");
+})();
+
+/* ============================================================================
+   ESTADO LOCAL
+============================================================================ */
+const state = {
+  playerId: null,
+  playerName: "",
+  authUser: null,        // usuário autenticado (conta própria ou anônimo)
+  roomId: null,
+  roomPassword: null,
+  isHost: false,
+  serverOffset: 0,
+  roomRef: null,
+  unsubscribers: [],
+  roundStartLocalTimer: null,
+  currentRoomData: null,
+  answers: {},          // respostas locais da rodada atual (por categoria)
+  invalidMarks: {},      // marcações de "inválido" feitas pelo host na tela de revisão
+  leavingVoluntarily: false, // true quando o próprio jogador decidiu sair/voltar ao início
+  processingOfflineRemoval: new Set(), // evita remover o mesmo jogador duas vezes em paralelo
+  playerAvatar: null,     // emoji escolhido pelo jogador
+  lastChatSentAt: 0,      // controla o slow mode do chat (5s entre mensagens)
+};
+
+/* ============================================================================
+   NAVEGAÇÃO
+============================================================================ */
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+document.querySelectorAll("[data-back]").forEach(el=>{
+  el.addEventListener("click", ()=> showScreen(el.dataset.back));
+});
+
+/* ============================================================================
+   HELPERS
+============================================================================ */
+function genRoomId(){
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let id = "";
+  for (let i=0;i<5;i++) id += chars[Math.floor(Math.random()*chars.length)];
+  return id;
+}
+function showError(elId, msg){
+  const el = document.getElementById(elId);
+  el.textContent = msg;
+  el.classList.add("show");
+}
+function clearError(elId){
+  document.getElementById(elId).classList.remove("show");
+}
+function requireFirebase(errElId){
+  if (!firebaseReady){
+    showError(errElId, "O Firebase ainda não foi configurado neste app (veja o aviso no topo da tela).");
+    return false;
+  }
+  return true;
+}
+function requireAuth(errElId){
+  if (!state.authUser){
+    showError(errElId, "Crie uma conta, entre numa conta, ou jogue sem login antes de continuar.");
+    return false;
+  }
+  return true;
+}
+
+/* ============================================================================
+   HOME / MENU
+============================================================================ */
+
+document.getElementById("btn-goto-create").onclick = ()=>{
+  if (!validateName()) return;
+  showScreen("screen-create");
+};
+document.getElementById("btn-goto-join").onclick = ()=>{
+  if (!validateName()) return;
+  showScreen("screen-join");
+};
+function validateName(){
+  const name = document.getElementById("input-name").value.trim();
+  if (!name){
+    document.getElementById("input-name").focus();
+    return false;
+  }
+  state.playerName = name;
+  return true;
+}
+
+/* ============================================================================
+   AVATAR — helper para renderizar emoji OU uma foto de perfil (avatar:"photo:<url>")
+   (hoje as contas só usam emoji; o suporte a foto fica pronto pra o futuro)
+============================================================================ */
+function avatarHtml(avatar, context){
+  // context: "chat" (mensagens) ou "list" (lobby/placar/final)
+  if (avatar && avatar.startsWith("photo:")){
+    const url = avatar.slice(6);
+    const cls = context === "chat" ? "avatar-inline-img-chat" : "avatar-inline-img";
+    return `<img src="${url}" class="${cls}" referrerpolicy="no-referrer" alt="">`;
+  }
+  const cls = context === "chat" ? "chat-avatar" : "player-avatar";
+  return `<span class="${cls}">${avatar || "🙂"}</span>`;
+}
+
+/* ============================================================================
+   SELETOR DE AVATAR
+============================================================================ */
+state.playerAvatar = AVATAR_POOL[0];
+function renderAvatarPicker(){
+  const wrap = document.getElementById("avatar-picker");
+  wrap.innerHTML = "";
+
+  AVATAR_POOL.forEach(avatar=>{
+    const chip = document.createElement("div");
+    chip.className = "avatar-chip" + (avatar === state.playerAvatar ? " on" : "");
+    chip.textContent = avatar;
+    chip.onclick = ()=>{
+      state.playerAvatar = avatar;
+      renderAvatarPicker();
+    };
+    wrap.appendChild(chip);
+  });
+}
+renderAvatarPicker();
+
+/* ============================================================================
+   LOGIN — conta própria (usuário + senha) ou sem login (anônimo)
+   ----------------------------------------------------------------------------
+   A identidade do jogador (state.playerId) é sempre o auth.uid do Firebase
+   Authentication — seja de uma conta própria (fixo pra sempre, recuperável
+   com usuário+senha de qualquer aparelho) ou de uma sessão anônima (fixa só
+   nesse navegador). Isso substitui o antigo UUID aleatório salvo no
+   localStorage.
+
+   COMO O "USUÁRIO + SENHA" FUNCIONA POR BAIXO DOS PANOS:
+   O Firebase não tem um sistema de "nome de usuário" pronto — só de
+   e-mail+senha. Então aqui a gente transforma o nome escolhido num e-mail
+   disfarçado (ex: "Silva" vira "silva@adedonha-contas.app") e usa o sistema
+   de Email/Senha do próprio Firebase, que:
+     - nunca guarda a senha em texto puro (fica com hash seguro, dentro do
+       Firebase, fora do alcance do frontend);
+     - verifica a senha no servidor do Firebase, não no navegador;
+     - garante nome único sozinho, de forma atômica — se duas pessoas
+       tentarem criar o mesmo nome ao mesmo tempo, o Firebase rejeita a
+       segunda tentativa automaticamente, sem risco de condição de corrida.
+   O nome digitado é normalizado (sem espaços nas pontas, minúsculo) antes de
+   virar e-mail, pra "Silva", "silva" e " SILVA " contarem como o mesmo nome.
+============================================================================ */
+const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
+const FAKE_EMAIL_DOMAIN = "@adedonha-contas.app";
+
+function normalizeUsername(raw){
+  return raw.trim().toLowerCase();
+}
+function usernameToFakeEmail(raw){
+  return normalizeUsername(raw) + FAKE_EMAIL_DOMAIN;
+}
+
+const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function signUpWithUsername(){
+  clearError("login-error");
+  const usernameRaw = document.getElementById("signup-username").value.trim();
+  const password = document.getElementById("signup-password").value;
+  const confirmPassword = document.getElementById("signup-confirm-password").value;
+  const recoveryEmail = document.getElementById("signup-email").value.trim();
+
+  if (!USERNAME_REGEX.test(usernameRaw)){
+    showError("login-error", "Nome de usuário deve ter de 3 a 20 letras, números ou _ (sem espaços ou acentos).");
+    return;
+  }
+  if (password.length < 6){
+    showError("login-error", "A senha precisa ter pelo menos 6 caracteres.");
+    return;
+  }
+  if (password !== confirmPassword){
+    showError("login-error", "As senhas não são iguais.");
+    return;
+  }
+  if (recoveryEmail && !EMAIL_FORMAT_REGEX.test(recoveryEmail)){
+    showError("login-error", "Esse e-mail não parece válido.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-signup");
+  btn.disabled = true; btn.textContent = "Criando conta...";
+
+  // Se a pessoa informou um e-mail de verdade, a conta do Firebase usa ESSE
+  // e-mail (permite recuperar senha depois). Sem e-mail, usamos o e-mail
+  // disfarçado de sempre — mas aí não existe recuperação possível.
+  const emailForAccount = recoveryEmail ? recoveryEmail : usernameToFakeEmail(usernameRaw);
+
+  try{
+    const cred = await auth.createUserWithEmailAndPassword(emailForAccount, password);
+    await cred.user.updateProfile({ displayName: usernameRaw });
+    await db.ref(`users/${cred.user.uid}/profile`).update({
+      name: usernameRaw,
+      isAnonymous: false,
+      hasRecoveryEmail: !!recoveryEmail,
+      createdAt: firebase.database.ServerValue.TIMESTAMP,
+      lastLogin: firebase.database.ServerValue.TIMESTAMP
+    });
+    // login automático já acontece sozinho — createUserWithEmailAndPassword já autentica
+  }catch(e){
+    if (e.code === "auth/email-already-in-use"){
+      showError("login-error", recoveryEmail ? "Esse e-mail já está em uso por outra conta." : "Esse nome de usuário já está sendo usado.");
+    } else if (e.code === "auth/weak-password"){
+      showError("login-error", "A senha precisa ter pelo menos 6 caracteres.");
+    } else if (e.code === "auth/invalid-email"){
+      showError("login-error", "Esse e-mail não parece válido.");
+    } else {
+      showError("login-error", "Não foi possível criar a conta: " + e.message);
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = "Criar conta";
+  }
+}
+
+async function loginWithUsername(){
+  clearError("login-error");
+  const identifier = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password-field").value;
+  if (!identifier || !password){
+    showError("login-error", "Preencha nome de usuário (ou e-mail) e senha.");
+    return;
+  }
+
+  // aceita tanto o nome de usuário quanto o e-mail de recuperação (se a
+  // pessoa cadastrou um) pra entrar na conta
+  const email = identifier.includes("@") ? identifier : usernameToFakeEmail(identifier);
+
+  const btn = document.getElementById("btn-login-account");
+  btn.disabled = true; btn.textContent = "Entrando...";
+
+  try{
+    const cred = await auth.signInWithEmailAndPassword(email, password);
+    await db.ref(`users/${cred.user.uid}/profile/lastLogin`).set(firebase.database.ServerValue.TIMESTAMP);
+  }catch(e){
+    // nunca revela se o nome/e-mail existe ou não — evita ataque de enumeração de contas
+    showError("login-error", "Nome de usuário ou senha incorretos.");
+  }finally{
+    btn.disabled = false; btn.textContent = "Entrar";
+  }
+}
+
+async function sendPasswordReset(){
+  clearError("login-error");
+  document.getElementById("login-info").style.display = "none";
+  const email = document.getElementById("forgot-email").value.trim();
+  if (!email || !EMAIL_FORMAT_REGEX.test(email)){
+    showError("login-error", "Digite um e-mail válido.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-forgot-password");
+  btn.disabled = true; btn.textContent = "Enviando...";
+  try{
+    await auth.sendPasswordResetEmail(email);
+  }catch(e){
+    // mesma mensagem tanto se o e-mail existe quanto se não existe,
+    // pra não revelar quais e-mails têm conta cadastrada
+  }finally{
+    btn.disabled = false; btn.textContent = "Enviar link de redefinição";
+    const info = document.getElementById("login-info");
+    info.textContent = "Se esse e-mail estiver cadastrado numa conta, enviamos um link de redefinição de senha.";
+    info.style.display = "block";
+  }
+}
+
+async function signInAsGuest(){
+  clearError("login-error");
+  try{
+    await auth.signInAnonymously();
+  }catch(e){
+    showError("login-error", "Não foi possível entrar sem login: " + e.message);
+  }
+}
+
+// alterna entre "Criar conta", "Entrar" e "Esqueci minha senha"
+function showAuthTab(tab){
+  document.getElementById("signup-form").style.display = tab === "signup" ? "block" : "none";
+  document.getElementById("login-form").style.display = tab === "login" ? "block" : "none";
+  document.getElementById("forgot-form").style.display = tab === "forgot" ? "block" : "none";
+  document.getElementById("tab-signup").className = "btn " + (tab === "signup" ? "btn-primary" : "btn-ghost");
+  document.getElementById("tab-login").className = "btn " + (tab === "signup" ? "btn-ghost" : "btn-primary");
+  clearError("login-error");
+  document.getElementById("login-info").style.display = "none";
+}
+document.getElementById("tab-signup").onclick = ()=> showAuthTab("signup");
+document.getElementById("tab-login").onclick = ()=> showAuthTab("login");
+document.getElementById("link-goto-login").onclick = (e)=>{ e.preventDefault(); showAuthTab("login"); };
+document.getElementById("link-goto-signup").onclick = (e)=>{ e.preventDefault(); showAuthTab("signup"); };
+document.getElementById("link-goto-forgot").onclick = (e)=>{ e.preventDefault(); showAuthTab("forgot"); };
+document.getElementById("link-goto-login-from-forgot").onclick = (e)=>{ e.preventDefault(); showAuthTab("login"); };
+
+document.getElementById("btn-signup").onclick = signUpWithUsername;
+document.getElementById("btn-login-account").onclick = loginWithUsername;
+document.getElementById("btn-forgot-password").onclick = sendPasswordReset;
+document.getElementById("btn-anon-login").onclick = signInAsGuest;
+document.getElementById("btn-logout").onclick = async ()=>{
+  await auth.signOut();
+};
+
+/* ============================================================================
+   TROCAR SENHA (enquanto logado numa conta própria)
+   Por segurança, o Firebase exige "login recente" pra trocar a senha —
+   por isso reautenticamos com a senha atual antes de trocar.
+============================================================================ */
+document.getElementById("btn-show-change-password").onclick = ()=>{
+  const form = document.getElementById("change-password-form");
+  form.style.display = form.style.display === "none" ? "block" : "none";
+};
+
+document.getElementById("btn-do-change-password").onclick = async ()=>{
+  const errEl = "change-password-error";
+  clearError(errEl);
+  document.getElementById("change-password-info").style.display = "none";
+
+  const currentPassword = document.getElementById("change-password-current").value;
+  const newPassword = document.getElementById("change-password-new").value;
+  const confirmPassword = document.getElementById("change-password-confirm").value;
+
+  if (!currentPassword){ showError(errEl, "Digite sua senha atual."); return; }
+  if (newPassword.length < 6){ showError(errEl, "A nova senha precisa ter pelo menos 6 caracteres."); return; }
+  if (newPassword !== confirmPassword){ showError(errEl, "As senhas novas não são iguais."); return; }
+
+  const btn = document.getElementById("btn-do-change-password");
+  btn.disabled = true; btn.textContent = "Salvando...";
+
+  try{
+    const user = auth.currentUser;
+    const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPassword);
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+
+    document.getElementById("change-password-current").value = "";
+    document.getElementById("change-password-new").value = "";
+    document.getElementById("change-password-confirm").value = "";
+    const info = document.getElementById("change-password-info");
+    info.textContent = "Senha alterada com sucesso!";
+    info.style.display = "block";
+  }catch(e){
+    if (e.code === "auth/wrong-password"){
+      showError(errEl, "Senha atual incorreta.");
+    } else if (e.code === "auth/weak-password"){
+      showError(errEl, "A nova senha precisa ter pelo menos 6 caracteres.");
+    } else {
+      showError(errEl, "Não foi possível trocar a senha: " + e.message);
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = "Salvar nova senha";
+  }
+};
+
+/* ============================================================================
+   TUTORIAL "COMO JOGAR"
+============================================================================ */
+document.getElementById("link-how-to-play").onclick = (e)=>{
+  e.preventDefault();
+  document.getElementById("howtoplay-panel").classList.add("open");
+};
+document.getElementById("howtoplay-close-btn").onclick = ()=>{
+  document.getElementById("howtoplay-panel").classList.remove("open");
+};
+
+function updateLoginUI(user){
+  const loginSection = document.getElementById("mp-login-section");
+  const profileSection = document.getElementById("mp-profile-section");
+  const accountInfo = document.getElementById("mp-account-info");
+
+  if (!user){
+    loginSection.style.display = "block";
+    profileSection.style.display = "none";
+    const nameInput = document.getElementById("input-name");
+    nameInput.readOnly = false;
+    nameInput.value = "";
+    nameInput.placeholder = "Ex: Gustavo";
+    showAuthTab("signup");
+    loadGlobalLeaderboard();
+    return;
+  }
+
+  loginSection.style.display = "none";
+  profileSection.style.display = "block";
+
+  // reseta o formulário de trocar senha sempre que a conta logada muda
+  document.getElementById("change-password-form").style.display = "none";
+  document.getElementById("change-password-current").value = "";
+  document.getElementById("change-password-new").value = "";
+  document.getElementById("change-password-confirm").value = "";
+  clearError("change-password-error");
+  document.getElementById("change-password-info").style.display = "none";
+
+  const nameInput = document.getElementById("input-name");
+  if (user.isAnonymous){
+    accountInfo.style.display = "block";
+    document.getElementById("mp-account-label").textContent = "Jogando sem login (não aparece no placar global).";
+    document.getElementById("mp-account-stats").textContent = "";
+    document.getElementById("btn-logout").textContent = "Entrar numa conta";
+    document.getElementById("btn-show-change-password").style.display = "none";
+    nameInput.readOnly = false;
+    nameInput.placeholder = "Ex: Gustavo";
+  } else {
+    accountInfo.style.display = "block";
+    document.getElementById("mp-account-label").textContent = `Logado como: ${user.displayName || ""}`;
+    document.getElementById("mp-account-stats").textContent = "";
+    document.getElementById("btn-logout").textContent = "Sair da conta";
+    document.getElementById("btn-show-change-password").style.display = "inline-block";
+    // numa conta própria, o nome do jogador é sempre o nome de usuário da conta
+    nameInput.value = user.displayName || "";
+    nameInput.readOnly = true;
+    loadPlayerStats(user.uid);
+  }
+
+  renderAvatarPicker();
+  loadRecentRooms(user.uid);
+  loadGlobalLeaderboard();
+
+  if (pendingRoomIdFromLink) resolveInviteLink();
+}
+
+async function resolveInviteLink(){
+  document.getElementById("join-roomid").value = pendingRoomIdFromLink;
+
+  let passwordFilled = false;
+  if (pendingInviteTokenFromLink){
+    try{
+      const snap = await db.ref(`rooms/${pendingRoomIdFromLink}`).get();
+      const room = snap.val();
+      if (room && room.inviteTokens && room.inviteTokens[pendingInviteTokenFromLink]){
+        document.getElementById("join-password").value = room.password;
+        passwordFilled = true;
+      }
+    }catch(e){ /* sala pode ter fechado ou token inválido — segue sem preencher a senha */ }
+  }
+
+  let noteEl = document.getElementById("mp-link-invite-note");
+  if (!noteEl){
+    noteEl = document.createElement("p");
+    noteEl.id = "mp-link-invite-note";
+    noteEl.className = "hint";
+    noteEl.style.color = "var(--pencil)";
+    noteEl.style.fontWeight = "700";
+    document.getElementById("input-name").insertAdjacentElement("beforebegin", noteEl);
+  }
+  noteEl.textContent = passwordFilled
+    ? `Convite recebido para a sala ${pendingRoomIdFromLink} (senha já preenchida) — digite seu nome, escolha o avatar e toque em "Entrar na sala".`
+    : `Convite recebido para a sala ${pendingRoomIdFromLink} — o link pode ter expirado, digite a senha manualmente.`;
+}
+
+if (firebaseReady){
+  auth.onAuthStateChanged((user)=>{
+    state.authUser = user;
+    updateLoginUI(user);
+  });
+}
+
+/* ============================================================================
+   ESTATÍSTICAS DO JOGADOR (users/{uid}/stats)
+============================================================================ */
+async function loadPlayerStats(uid){
+  try{
+    const snap = await db.ref(`users/${uid}/stats`).get();
+    const stats = snap.val();
+    const label = document.getElementById("mp-account-stats");
+    if (stats){
+      label.textContent = `Partidas: ${stats.gamesPlayed || 0} · Vitórias: ${stats.wins || 0}`;
+    } else {
+      label.textContent = "Partidas: 0 · Vitórias: 0";
+    }
+  }catch(e){ /* sem permissão ainda configurada ou offline — ignora silenciosamente */ }
+}
+
+async function recordPlayerStats(room){
+  if (!state.authUser) return;
+  const uid = state.authUser.uid;
+  const me = room.players[uid];
+  if (!me) return;
+
+  const ranked = Object.entries(room.players).sort((a,b)=> (b[1].score||0) - (a[1].score||0));
+  const isWinner = ranked.length > 0 && ranked[0][0] === uid;
+  let updatedStats = null;
+
+  try{
+    const result = await db.ref(`users/${uid}/stats`).transaction(current=>{
+      const cur = current || { gamesPlayed: 0, wins: 0, totalScore: 0 };
+      cur.gamesPlayed = (cur.gamesPlayed || 0) + 1;
+      cur.wins = (cur.wins || 0) + (isWinner ? 1 : 0);
+      cur.totalScore = (cur.totalScore || 0) + (me.score || 0);
+      return cur;
+    });
+    updatedStats = result.snapshot.val();
+
+    await db.ref(`users/${uid}/profile`).update({
+      name: state.playerName,
+      avatar: state.playerAvatar,
+      isAnonymous: state.authUser.isAnonymous,
+      lastPlayedAt: firebase.database.ServerValue.TIMESTAMP
+    });
+
+    // o placar global (visível na tela inicial pra todo mundo) só recebe
+    // contas próprias (usuário+senha) — sessões anônimas não têm identidade
+    // estável entre dispositivos, então não faz sentido rankear
+    if (!state.authUser.isAnonymous && updatedStats){
+      await db.ref(`leaderboard/${uid}`).set({
+        name: state.playerName,
+        avatar: state.playerAvatar,
+        gamesPlayed: updatedStats.gamesPlayed,
+        wins: updatedStats.wins,
+        totalScore: updatedStats.totalScore
+      });
+    }
+  }catch(e){ /* estatísticas são um extra — não deve travar o fim de jogo se falhar */ }
+}
+
+/* ============================================================================
+   SALAS RECENTES (users/{uid}/recentRooms)
+   Como toda sala se apaga sozinha depois de SALA_TEMPO_MAXIMO_MINUTOS, essa
+   lista só é realmente útil pra voltar numa sala de que você acabou de sair.
+============================================================================ */
+async function saveRecentRoom(uid, roomId){
+  try{
+    await db.ref(`users/${uid}/recentRooms/${roomId}`).set({
+      roomId: roomId,
+      lastJoinedAt: firebase.database.ServerValue.TIMESTAMP
+    });
+  }catch(e){ /* não crítico */ }
+}
+
+async function loadRecentRooms(uid){
+  const wrap = document.getElementById("mp-recent-rooms");
+  const list = document.getElementById("mp-recent-rooms-list");
+  try{
+    const snap = await db.ref(`users/${uid}/recentRooms`).limitToLast(5).get();
+    const rooms = snap.val();
+    if (!rooms){
+      wrap.style.display = "none";
+      return;
+    }
+    const sorted = Object.values(rooms).sort((a,b)=> (b.lastJoinedAt||0) - (a.lastJoinedAt||0));
+    list.innerHTML = "";
+    sorted.forEach(r=>{
+      const btn = document.createElement("button");
+      btn.className = "recent-room-btn";
+      btn.innerHTML = `<span>${r.roomId}</span><span class="hint" style="margin:0;">entrar</span>`;
+      btn.onclick = ()=>{
+        showScreen("screen-join");
+        document.getElementById("join-roomid").value = r.roomId;
+        document.getElementById("join-password").focus();
+      };
+      list.appendChild(btn);
+    });
+    wrap.style.display = "block";
+  }catch(e){
+    wrap.style.display = "none";
+  }
+}
+
+/* ============================================================================
+   PLACAR GLOBAL — visível na tela inicial, sem precisar entrar em nenhuma sala
+   Só entram contas próprias de usuário+senha (ver recordPlayerStats). Sessões
+   sem login mostram um aviso convidando a criar uma conta.
+============================================================================ */
+async function loadGlobalLeaderboard(){
+  const list = document.getElementById("global-leaderboard-list");
+  const emptyMsg = document.getElementById("global-leaderboard-empty");
+  const anonNote = document.getElementById("global-leaderboard-anon-note");
+
+  anonNote.style.display = (!state.authUser || state.authUser.isAnonymous) ? "block" : "none";
+
+  try{
+    const snap = await db.ref("leaderboard").orderByChild("totalScore").limitToLast(10).get();
+    const entries = [];
+    snap.forEach(child=>{ entries.push(child.val()); });
+    entries.reverse(); // do maior pro menor (limitToLast já traz em ordem crescente)
+
+    if (entries.length === 0){
+      list.innerHTML = "";
+      emptyMsg.style.display = "block";
+      return;
+    }
+    emptyMsg.style.display = "none";
+
+    const medals = ["🥇","🥈","🥉"];
+    list.innerHTML = "";
+    entries.forEach((p, i)=>{
+      const medal = medals[i] || `${i+1}º`;
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${medal} ${avatarHtml(p.avatar, "list")}${escapeHtml(p.name)}</span>
+                       <span class="points">Partidas: ${p.gamesPlayed||0} · Pontuação: ${p.totalScore||0}</span>`;
+      list.appendChild(li);
+    });
+  }catch(e){
+    // sem permissão configurada ainda ou offline — falha silenciosamente
+  }
+}
+loadGlobalLeaderboard();
+
+/* ============================================================================
+   CRIAR SALA
+============================================================================ */
+document.getElementById("btn-create-room").onclick = async ()=>{
+  clearError("create-error");
+  if (!requireFirebase("create-error")) return;
+  if (!requireAuth("create-error")) return;
+
+  const password = document.getElementById("create-password").value.trim();
+  const maxPlayers = parseInt(document.getElementById("create-maxplayers").value, 10);
+  if (!password){ showError("create-error","Defina uma senha para a sala."); return; }
+
+  const btn = document.getElementById("btn-create-room");
+  btn.disabled = true; btn.textContent = "Criando...";
+
+  try{
+    const roomId = genRoomId();
+    const playerId = state.authUser.uid;
+    state.playerId = playerId;
+    state.roomId = roomId;
+    state.roomPassword = password;
+    state.isHost = true;
+
+    const defaultCategories = CATEGORY_POOL.slice(0,5);
+
+    await db.ref("rooms/" + roomId).set({
+      password: password,
+      hostId: playerId,
+      createdAt: firebase.database.ServerValue.TIMESTAMP,
+      status: "lobby",
+      maxPlayers: maxPlayers,
+      settings: {
+        totalRounds: 5,
+        roundSeconds: 60,
+        categories: defaultCategories,
+        customCategories: []
+      },
+      currentRound: 0,
+      usedLetters: {},
+      players: {
+        [playerId]: {
+          name: state.playerName,
+          avatar: state.playerAvatar,
+          isHost: true,
+          ready: false,
+          status: "online",
+          connected: true,
+          score: 0,
+          joinedAt: firebase.database.ServerValue.TIMESTAMP
+        }
+      }
+    });
+
+    enterRoom(roomId, playerId, true);
+  }catch(e){
+    showError("create-error", "Não foi possível criar a sala: " + e.message);
+  }finally{
+    btn.disabled = false; btn.textContent = "Criar sala";
+  }
+};
+
+/* ============================================================================
+   ENTRAR EM SALA
+============================================================================ */
+document.getElementById("btn-join-room").onclick = async ()=>{
+  clearError("join-error");
+  if (!requireFirebase("join-error")) return;
+  if (!requireAuth("join-error")) return;
+
+  const roomId = document.getElementById("join-roomid").value.trim().toUpperCase();
+  const password = document.getElementById("join-password").value.trim();
+  if (!roomId || !password){ showError("join-error","Preencha o ID e a senha da sala."); return; }
+
+  const btn = document.getElementById("btn-join-room");
+  btn.disabled = true; btn.textContent = "Entrando...";
+
+  try{
+    const snap = await db.ref("rooms/" + roomId).get();
+    if (!snap.exists()){ showError("join-error","Essa sala não existe."); return; }
+    const room = snap.val();
+
+    if (room.password !== password){ showError("join-error","Senha incorreta."); return; }
+    if (room.status !== "lobby"){ showError("join-error","Essa partida já começou."); return; }
+
+    const players = room.players || {};
+    const playerCount = Object.keys(players).length;
+    const playerId = state.authUser.uid;
+
+    // Reconexão: essa conta já está na lista de jogadores dessa sala?
+    if (players[playerId]){
+      state.playerId = playerId;
+      state.roomId = roomId;
+      state.roomPassword = password;
+      state.isHost = !!players[playerId].isHost;
+      await db.ref(`rooms/${roomId}/players/${playerId}`).update({ connected:true, status:"online" });
+      enterRoom(roomId, playerId, state.isHost);
+      return;
+    }
+
+    if (playerCount >= room.maxPlayers){ showError("join-error","A sala já atingiu o limite de jogadores."); return; }
+
+    const nameTaken = Object.values(players).some(p => p.name.toLowerCase() === state.playerName.toLowerCase());
+    if (nameTaken){ showError("join-error","Esse nome já está sendo usado nesta sala."); return; }
+
+    await db.ref(`rooms/${roomId}/players/${playerId}`).set({
+      name: state.playerName,
+      avatar: state.playerAvatar,
+      isHost: false,
+      ready: false,
+      status: "online",
+      connected: true,
+      score: 0,
+      joinedAt: firebase.database.ServerValue.TIMESTAMP
+    });
+
+    state.playerId = playerId;
+    state.roomId = roomId;
+    state.roomPassword = password;
+    state.isHost = false;
+    enterRoom(roomId, playerId, false);
+
+  }catch(e){
+    showError("join-error", "Erro ao entrar na sala: " + e.message);
+  }finally{
+    btn.disabled = false; btn.textContent = "Entrar na sala";
+  }
+};
+
+/* ============================================================================
+   PRESENÇA / RECONEXÃO
+============================================================================ */
+function setupPresence(roomId, playerId){
+  const playerRef = db.ref(`rooms/${roomId}/players/${playerId}`);
+  const connectedRef = db.ref(".info/connected");
+
+  connectedRef.on("value", (snap)=>{
+    if (snap.val() === true){
+      // Ao (re)conectar: garante que este jogador aparece como online
+      // e registra o que deve acontecer se a conexão cair (onDisconnect).
+      playerRef.update({ connected:true, status:"online", disconnectedAt:null });
+      playerRef.child("connected").onDisconnect().set(false);
+      playerRef.child("status").onDisconnect().set("desconectado");
+      playerRef.child("disconnectedAt").onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+      updateConnectionBanner(true);
+    } else {
+      updateConnectionBanner(false);
+    }
+  });
+
+  // Offset de tempo do servidor, usado para sincronizar o cronômetro
+  db.ref(".info/serverTimeOffset").on("value", (snap)=>{
+    state.serverOffset = snap.val() || 0;
+  });
+}
+function updateConnectionBanner(connected){
+  [document.getElementById("lobby-status-banner"), document.getElementById("game-status-banner")]
+    .forEach(el=>{
+      if (!el) return;
+      el.textContent = connected ? "conectado" : "conexão perdida — tentando reconectar...";
+      el.className = "status-banner " + (connected ? "status-connected" : "status-disconnected");
+    });
+}
+function serverNow(){ return Date.now() + state.serverOffset; }
+
+/* ============================================================================
+   SONS — gerados na hora via Web Audio API, sem precisar de arquivo de áudio
+============================================================================ */
+function playBeep(frequency, durationMs, type){
+  try{
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs/1000);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durationMs/1000);
+    setTimeout(()=> ctx.close().catch(()=>{}), durationMs + 150);
+  }catch(e){ /* áudio pode falhar em alguns navegadores — não trava o jogo */ }
+}
+function playRoundStartSound(){ playBeep(740, 220, "triangle"); }
+function playStopSound(){ playBeep(220, 350, "sawtooth"); }
+function playCountdownTickSound(){ playBeep(880, 90, "square"); }
+function playChatMessageSound(){ playBeep(520, 90, "sine"); }
+
+/* ============================================================================
+   CHAT DA SALA
+   Fica liberado do lobby até o fim da partida (sem bloqueio durante as
+   rodadas). Mensagens ficam em rooms/{roomId}/chat, sincronizadas em tempo
+   real; mantém só as últimas 100 mensagens carregadas por sala.
+============================================================================ */
+let chatUnread = 0;
+let chatRefListener = null;
+
+function setupChat(roomId){
+  document.getElementById("chat-toggle-btn").style.display = "flex";
+  document.getElementById("chat-messages").innerHTML = "";
+  chatUnread = 0;
+  updateChatBadge();
+
+  const chatRef = db.ref(`rooms/${roomId}/chat`).limitToLast(100);
+  const alreadyRendered = new Set();
+
+  chatRef.once("value").then(initialSnap=>{
+    initialSnap.forEach(child=>{
+      alreadyRendered.add(child.key);
+      appendChatMessage(child.val());
+    });
+    const messagesEl = document.getElementById("chat-messages");
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    // só depois do histórico inicial carregado é que passamos a tocar som
+    // e contar como "não lida" — senão a entrada na sala tocaria um monte
+    // de beeps de uma vez com o histórico antigo do chat.
+    chatRefListener = (childSnap)=>{
+      if (alreadyRendered.has(childSnap.key)) return;
+      const msg = childSnap.val();
+      appendChatMessage(msg);
+      if (msg.playerId !== state.playerId){
+        playChatMessageSound();
+        if (!document.getElementById("chat-panel").classList.contains("open")){
+          chatUnread++;
+          updateChatBadge();
+        }
+      }
+    };
+    chatRef.on("child_added", chatRefListener);
+    state.unsubscribers.push(()=> chatRef.off("child_added", chatRefListener));
+  });
+}
+
+function appendChatMessage(msg){
+  const messagesEl = document.getElementById("chat-messages");
+  const div = document.createElement("div");
+  const time = msg.timestamp ? new Date(msg.timestamp) : new Date();
+  const hh = String(time.getHours()).padStart(2,"0");
+  const mm = String(time.getMinutes()).padStart(2,"0");
+
+  if (msg.warning){
+    div.className = "chat-msg chat-msg-system";
+    div.innerHTML = `<span class="chat-warning-label">AVISO:</span> <span class="chat-warning-text">${escapeHtml(msg.text)}</span> <span class="chat-time">${hh}:${mm}</span>`;
+  } else if (msg.system){
+    div.className = "chat-msg chat-msg-system";
+    div.innerHTML = `<span class="chat-system-name">${escapeHtml(msg.targetName)}</span> está <span class="chat-system-offline">offline</span> <span class="chat-time">${hh}:${mm}</span>`;
+  } else {
+    div.className = "chat-msg" + (msg.playerId === state.playerId ? " own" : "");
+    div.innerHTML = `${avatarHtml(msg.avatar, "chat")}<span class="chat-name">${escapeHtml(msg.name)}:</span> ${escapeHtml(msg.text)} <span class="chat-time">${hh}:${mm}</span>`;
+  }
+
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function updateChatBadge(){
+  const badge = document.getElementById("chat-badge");
+  if (chatUnread > 0){
+    badge.style.display = "flex";
+    badge.textContent = chatUnread > 9 ? "9+" : chatUnread;
+  } else {
+    badge.style.display = "none";
+  }
+}
+
+document.getElementById("chat-toggle-btn").onclick = ()=>{
+  const panel = document.getElementById("chat-panel");
+  panel.classList.toggle("open");
+  if (panel.classList.contains("open")){
+    chatUnread = 0;
+    updateChatBadge();
+    const messagesEl = document.getElementById("chat-messages");
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+};
+document.getElementById("chat-close-btn").onclick = ()=>{
+  document.getElementById("chat-panel").classList.remove("open");
+};
+
+function canSendChat(){
+  return (Date.now() - state.lastChatSentAt) >= CHAT_SLOW_MODE_MS;
+}
+function setChatSendingEnabled(enabled){
+  document.getElementById("chat-send-btn").disabled = !enabled;
+  document.querySelectorAll(".quick-emoji").forEach(b => b.disabled = !enabled);
+}
+function startChatCooldown(){
+  state.lastChatSentAt = Date.now();
+  setChatSendingEnabled(false);
+  setTimeout(()=> setChatSendingEnabled(true), CHAT_SLOW_MODE_MS);
+}
+
+function sendChatMessage(){
+  if (!canSendChat()) return;
+  const input = document.getElementById("chat-input");
+  const text = input.value.trim();
+  if (!text || !state.roomId) return;
+  db.ref(`rooms/${state.roomId}/chat`).push({
+    playerId: state.playerId,
+    name: state.playerName,
+    avatar: state.playerAvatar,
+    text: text,
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  });
+  input.value = "";
+  startChatCooldown();
+}
+document.getElementById("chat-send-btn").onclick = sendChatMessage;
+document.getElementById("chat-input").addEventListener("keydown", (e)=>{
+  if (e.key === "Enter") sendChatMessage();
+});
+
+document.querySelectorAll(".quick-emoji").forEach(btn=>{
+  btn.onclick = ()=>{
+    if (!state.roomId || !canSendChat()) return;
+    db.ref(`rooms/${state.roomId}/chat`).push({
+      playerId: state.playerId,
+      name: state.playerName,
+      avatar: state.playerAvatar,
+      text: btn.dataset.emoji,
+      timestamp: firebase.database.ServerValue.TIMESTAMP
+    });
+    startChatCooldown();
+  };
+});
+
+/* ============================================================================
+   REMOÇÃO DE JOGADOR + EXCLUSÃO AUTOMÁTICA DA SALA VAZIA
+   Usado tanto quando o próprio jogador sai quanto quando o host expulsa
+   alguém. Depois de remover, verifica se ainda sobrou alguém na sala — se
+   não sobrou ninguém, a sala inteira é apagada do Firebase, impedindo que
+   alguém entre depois usando o mesmo ID.
+============================================================================ */
+async function removePlayerAndMaybeDeleteRoom(roomId, playerId){
+  await db.ref(`rooms/${roomId}/players/${playerId}`).remove();
+  const remainingSnap = await db.ref(`rooms/${roomId}/players`).get();
+  if (!remainingSnap.exists()){
+    await db.ref(`rooms/${roomId}`).remove();
+  }
+}
+
+async function kickPlayer(playerId){
+  if (!state.isHost || playerId === state.playerId) return;
+  const room = state.currentRoomData;
+  const name = room.players[playerId] ? room.players[playerId].name : "jogador";
+  if (!confirm(`Expulsar ${name} da sala?`)) return;
+  await removePlayerAndMaybeDeleteRoom(state.roomId, playerId);
+}
+
+/* ============================================================================
+   REMOÇÃO AUTOMÁTICA DE JOGADORES OFFLINE HÁ MUITO TEMPO
+   Roda periodicamente (ver startOfflineWatch). Só o HOST executa a checagem,
+   pra não haver duas remoções concorrentes do mesmo jogador.
+============================================================================ */
+let offlineCheckInterval = null;
+
+function startOfflineWatch(){
+  clearInterval(offlineCheckInterval);
+  offlineCheckInterval = setInterval(()=>{
+    if (state.isHost && state.currentRoomData){
+      checkStaleOfflinePlayers(state.currentRoomData);
+    }
+  }, 3000);
+}
+
+async function checkStaleOfflinePlayers(room){
+  const now = serverNow();
+  const entries = Object.entries(room.players || {});
+  for (const [pid, p] of entries){
+    if (p.connected) continue;
+    if (!p.disconnectedAt) continue;
+    if (state.processingOfflineRemoval.has(pid)) continue;
+    if ((now - p.disconnectedAt) < TEMPO_OFFLINE_SEGUNDOS * 1000) continue;
+
+    state.processingOfflineRemoval.add(pid);
+    await announceOfflinePlayer(p.name);
+    await removePlayerAndMaybeDeleteRoom(state.roomId, pid);
+    state.processingOfflineRemoval.delete(pid);
+  }
+}
+
+async function announceOfflinePlayer(playerName){
+  if (!state.roomId) return;
+  await db.ref(`rooms/${state.roomId}/chat`).push({
+    system: true,
+    targetName: playerName,
+    text: "offline",
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  });
+}
+
+/* ============================================================================
+   FECHAMENTO AUTOMÁTICO DA SALA
+   A sala fecha e é apagada do Firebase sozinha depois de
+   SALA_TEMPO_MAXIMO_MINUTOS (30 min por padrão), contados a partir de
+   "createdAt". Só o HOST checa e dispara os avisos/fechamento, pra não
+   duplicar mensagens no chat quando há mais de um cliente do host aberto.
+============================================================================ */
+let roomCloseCheckInterval = null;
+
+function startRoomCloseWatch(){
+  clearInterval(roomCloseCheckInterval);
+  roomCloseCheckInterval = setInterval(()=>{
+    if (state.isHost && state.currentRoomData){
+      checkRoomExpiration(state.currentRoomData);
+    }
+  }, 5000);
+}
+
+async function sendRoomWarningMessage(text){
+  if (!state.roomId) return;
+  await db.ref(`rooms/${state.roomId}/chat`).push({
+    warning: true,
+    text: text,
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  });
+}
+
+async function checkRoomExpiration(room){
+  if (!room.createdAt) return;
+
+  const totalMs = SALA_TEMPO_MAXIMO_MINUTOS * 60 * 1000;
+  const elapsedMs = serverNow() - room.createdAt;
+  const warnings = room.closeWarnings || {};
+
+  // avisos a cada 10 minutos, mostrando quanto tempo falta
+  if (elapsedMs >= 10*60*1000 && !warnings.w20){
+    await sendRoomWarningMessage("Faltam 20 minutos para a sala fechar.");
+    await db.ref(`rooms/${state.roomId}/closeWarnings/w20`).set(true);
+  }
+  if (elapsedMs >= 20*60*1000 && !warnings.w10){
+    await sendRoomWarningMessage("Faltam 10 minutos para a sala fechar.");
+    await db.ref(`rooms/${state.roomId}/closeWarnings/w10`).set(true);
+  }
+  // aviso final, 5 segundos antes do fechamento de verdade
+  if (elapsedMs >= (totalMs - 5000) && !warnings.wFinal){
+    await sendRoomWarningMessage("A sala vai fechar em 5 segundos!");
+    await db.ref(`rooms/${state.roomId}/closeWarnings/wFinal`).set(true);
+  }
+  // fechamento e exclusão automática
+  if (elapsedMs >= totalMs){
+    clearInterval(roomCloseCheckInterval);
+    await db.ref(`rooms/${state.roomId}`).remove();
+  }
+}
+
+/* ============================================================================
+   TRANSFERÊNCIA AUTOMÁTICA DE HOST
+   Qualquer cliente conectado observa: se o host atual está desconectado,
+   o jogador conectado com o "joinedAt" mais antigo assume via transaction
+   (evita dois jogadores virarem host ao mesmo tempo).
+============================================================================ */
+function maybeClaimHost(room, roomId){
+  if (!room || !room.players) return;
+  const hostPlayer = room.players[room.hostId];
+  if (hostPlayer && hostPlayer.connected) return; // host atual está ok
+
+  const connectedPlayers = Object.entries(room.players)
+    .filter(([id,p]) => p.connected)
+    .sort((a,b) => (a[1].joinedAt||0) - (b[1].joinedAt||0));
+
+  if (connectedPlayers.length === 0) return;
+  const [candidateId] = connectedPlayers[0];
+
+  db.ref(`rooms/${roomId}/hostId`).transaction(current=>{
+    // só assume se o host salvo ainda for o antigo (desconectado)
+    if (current === room.hostId) return candidateId;
+    return; // aborta — outro cliente já resolveu
+  }).then(()=>{
+    db.ref(`rooms/${roomId}/players/${candidateId}/isHost`).set(true);
+    if (room.hostId !== candidateId){
+      db.ref(`rooms/${roomId}/players/${room.hostId}/isHost`).set(false);
+    }
+  });
+}
+
+/* ============================================================================
+   AUTODESTRUIÇÃO DA SALA QUANDO O ÚLTIMO CONECTADO CAI
+   ----------------------------------------------------------------------------
+   Sempre que a lista de jogadores muda, cada cliente confere: "sou eu o
+   único jogador conectado agora?". Se for, deixa registrado no Firebase um
+   onDisconnect().remove() na sala inteira — esse comando roda no SERVIDOR do
+   Firebase, então dispara mesmo que a pessoa só feche a aba sem clicar em
+   "Sair da sala". Se depois outra pessoa entrar/reconectar antes disso
+   acontecer, o comando é cancelado, senão a sala ficaria marcada pra sumir
+   por engano.
+============================================================================ */
+let roomSelfDestructRegistered = false;
+function updateRoomSelfDestructOnDisconnect(room){
+  if (!state.roomId || !room.players) return;
+
+  const connectedIds = Object.entries(room.players)
+    .filter(([id, p]) => p.connected)
+    .map(([id]) => id);
+  const iAmSoleConnected = connectedIds.length === 1 && connectedIds[0] === state.playerId;
+
+  const roomRef = db.ref(`rooms/${state.roomId}`);
+  if (iAmSoleConnected && !roomSelfDestructRegistered){
+    roomRef.onDisconnect().remove();
+    roomSelfDestructRegistered = true;
+  } else if (!iAmSoleConnected && roomSelfDestructRegistered){
+    roomRef.onDisconnect().cancel();
+    roomSelfDestructRegistered = false;
+  }
+}
+
+/* ============================================================================
+   ENTRAR NA SALA (assinatura em tempo real)
+============================================================================ */
+function enterRoom(roomId, playerId, isHost){
+  state.roomId = roomId;
+  state.playerId = playerId;
+  state.isHost = isHost;
+  setupPresence(roomId, playerId);
+
+  const roomRef = db.ref("rooms/" + roomId);
+  state.roomRef = roomRef;
+  roomRef.on("value", onRoomUpdate);
+  state.unsubscribers.push(()=> roomRef.off("value", onRoomUpdate));
+
+  setupChat(roomId);
+  startOfflineWatch();
+  startRoomCloseWatch();
+
+  if (state.authUser) saveRecentRoom(state.authUser.uid, roomId);
+
+  showScreen("screen-lobby");
+}
+
+let lastStatus = null;
+function onRoomUpdate(snap){
+  const room = snap.val();
+  if (!room){
+    alert("A sala foi encerrada.");
+    goHome();
+    return;
+  }
+
+  // Se o próprio jogador não está mais na lista (e não foi ele quem decidiu
+  // sair), significa que o host o expulsou.
+  if (!state.leavingVoluntarily && room.players && !room.players[state.playerId]){
+    alert("Você foi removido da sala pelo host.");
+    goHome();
+    return;
+  }
+
+  state.currentRoomData = room;
+  state.isHost = room.hostId === state.playerId;
+
+  maybeClaimHost(room, state.roomId);
+  updateRoomSelfDestructOnDisconnect(room);
+
+  // Roteia a tela conforme o status central da sala (fonte única de verdade)
+  if (room.status !== lastStatus){
+    lastStatus = room.status;
+    if (room.status === "lobby")     showScreen("screen-lobby");
+    if (room.status === "countdown") runCountdown();
+    if (room.status === "playing")   enterGameScreen(room);
+    if (room.status === "reveal")    enterRevealScreen(room);
+    if (room.status === "scoreboard")enterScoreboardScreen(room);
+    if (room.status === "finished")  enterFinalScreen(room);
+  }
+
+  if (room.status === "lobby") renderLobby(room);
+  if (room.status === "playing") updateGameLive(room);
+  if (room.status === "reveal") updateRevealLive(room);
+  if (room.status === "scoreboard") updateScoreboardLive(room);
+}
+
+/* ============================================================================
+   LOBBY
+============================================================================ */
+function renderLobby(room){
+  document.getElementById("lobby-room-code").textContent = state.roomId;
+  document.getElementById("lobby-room-meta").textContent =
+    `senha: ${room.password} · ${Object.keys(room.players||{}).length}/${room.maxPlayers} jogadores`;
+
+  const list = document.getElementById("lobby-player-list");
+  list.innerHTML = "";
+  Object.entries(room.players || {}).forEach(([id, p])=>{
+    const li = document.createElement("li");
+    let tags = "";
+    if (p.isHost) tags += `<span class="tag tag-host">host</span>`;
+    if (!p.connected) tags += `<span class="tag tag-off">offline</span>`;
+    else tags += p.ready ? `<span class="tag tag-ready">pronto</span>` : `<span class="tag tag-wait">aguardando</span>`;
+    const kickBtn = (state.isHost && id !== state.playerId)
+      ? `<button class="btn-sm btn-danger" data-kick="${id}" style="margin-left:8px;">expulsar</button>` : "";
+    li.innerHTML = `<span><span class="dot ${p.connected?'dot-on':'dot-off'}"></span>${avatarHtml(p.avatar, "list")}<span class="player-name">${escapeHtml(p.name)}</span></span><span>${tags}${kickBtn}</span>`;
+    list.appendChild(li);
+  });
+  list.querySelectorAll("[data-kick]").forEach(btn=>{
+    btn.onclick = ()=> kickPlayer(btn.dataset.kick);
+  });
+
+  const hostSettings = document.getElementById("lobby-host-settings");
+  hostSettings.style.display = state.isHost ? "block" : "none";
+
+  if (state.isHost){
+    document.getElementById("lobby-rounds").value = room.settings.totalRounds;
+    document.getElementById("lobby-roundtime").value = room.settings.roundSeconds;
+    renderCategoryChips(room.settings.categories, room.settings.customCategories || []);
+  }
+
+  const me = room.players[state.playerId];
+  const readyBtn = document.getElementById("btn-toggle-ready");
+  readyBtn.textContent = me && me.ready ? "Cancelar pronto" : "Estou pronto";
+
+  const allReady = Object.values(room.players||{}).every(p => p.ready);
+  const enoughPlayers = Object.keys(room.players||{}).length >= 2;
+  const startBtn = document.getElementById("btn-start-game");
+  startBtn.style.display = state.isHost ? "block" : "none";
+  startBtn.disabled = !(allReady && enoughPlayers);
+  startBtn.textContent = !enoughPlayers ? "Aguardando mais jogadores..."
+    : !allReady ? "Aguardando todos ficarem prontos..."
+    : "Iniciar partida";
+}
+
+function renderCategoryChips(selected, customCategories){
+  const wrap = document.getElementById("lobby-categories");
+  wrap.innerHTML = "";
+  const allCategories = CATEGORY_POOL.concat(customCategories || []);
+  allCategories.forEach(cat=>{
+    const chip = document.createElement("div");
+    chip.className = "chip" + (selected.includes(cat) ? " on" : "");
+    chip.textContent = cat;
+    chip.onclick = ()=>{
+      if (!state.isHost) return;
+      const cur = state.currentRoomData.settings.categories.slice();
+      const idx = cur.indexOf(cat);
+      if (idx >= 0) cur.splice(idx,1); else cur.push(cat);
+      if (cur.length === 0) return; // precisa de ao menos 1 categoria
+      db.ref(`rooms/${state.roomId}/settings/categories`).set(cur);
+    };
+    wrap.appendChild(chip);
+  });
+}
+
+document.getElementById("btn-add-category").onclick = ()=>{
+  if (!state.isHost) return;
+  const input = document.getElementById("lobby-new-category");
+  const newCat = input.value.trim();
+  if (!newCat) return;
+
+  const room = state.currentRoomData;
+  const customCategories = (room.settings.customCategories || []).slice();
+  const allCategories = CATEGORY_POOL.concat(customCategories);
+
+  const alreadyExists = allCategories.some(c => c.toLowerCase() === newCat.toLowerCase());
+  if (alreadyExists){
+    input.value = "";
+    return;
+  }
+
+  customCategories.push(newCat);
+  const selected = room.settings.categories.slice();
+  selected.push(newCat); // novo tema já entra selecionado
+
+  db.ref(`rooms/${state.roomId}/settings`).update({
+    customCategories: customCategories,
+    categories: selected
+  });
+
+  input.value = "";
+};
+
+document.getElementById("btn-toggle-ready").onclick = ()=>{
+  const me = state.currentRoomData.players[state.playerId];
+  db.ref(`rooms/${state.roomId}/players/${state.playerId}/ready`).set(!me.ready);
+};
+
+document.getElementById("btn-copy-room-link").onclick = async ()=>{
+  const btn = document.getElementById("btn-copy-room-link");
+  const original = "Copiar link da sala";
+  btn.textContent = "Gerando link...";
+
+  try{
+    const token = crypto.randomUUID().slice(0, 8);
+    await db.ref(`rooms/${state.roomId}/inviteTokens/${token}`).set(true);
+    const link = `${window.location.origin}${window.location.pathname}?sala=${state.roomId}&convite=${token}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(link);
+      btn.textContent = "Link copiado!";
+    } else {
+      btn.textContent = "Não foi possível copiar";
+    }
+  }catch(e){
+    btn.textContent = "Não foi possível gerar o link";
+  }
+  setTimeout(()=> btn.textContent = original, 1500);
+};
+
+document.getElementById("lobby-rounds").onchange = (e)=>{
+  if (!state.isHost) return;
+  db.ref(`rooms/${state.roomId}/settings/totalRounds`).set(parseInt(e.target.value,10));
+};
+document.getElementById("lobby-roundtime").onchange = (e)=>{
+  if (!state.isHost) return;
+  db.ref(`rooms/${state.roomId}/settings/roundSeconds`).set(parseInt(e.target.value,10));
+};
+
+document.getElementById("btn-start-game").onclick = ()=>{
+  if (!state.isHost) return;
+  startNextRound(true);
+};
+
+document.getElementById("btn-leave-room").onclick = async ()=>{
+  if (state.roomId && state.playerId){
+    state.leavingVoluntarily = true;
+    await removePlayerAndMaybeDeleteRoom(state.roomId, state.playerId);
+  }
+  goHome();
+};
+
+/* ============================================================================
+   INÍCIO DE RODADA (host escolhe letra e dispara o estado central)
+============================================================================ */
+async function startNextRound(isFirstRound){
+  const roomSnap = await db.ref("rooms/" + state.roomId).get();
+  const room = roomSnap.val();
+
+  const used = Object.keys(room.usedLetters || {});
+  const available = LETTERS.filter(l => !used.includes(l));
+  const pool = available.length > 0 ? available : LETTERS;
+  const letter = pool[Math.floor(Math.random() * pool.length)];
+
+  const nextRound = (room.currentRound || 0) + 1;
+
+  const updates = {};
+  updates["status"] = "countdown";
+  updates["currentRound"] = nextRound;
+  updates["currentLetter"] = letter;
+  updates[`usedLetters/${letter}`] = true;
+  updates[`rounds/${nextRound}/letter`] = letter;
+  updates[`rounds/${nextRound}/validated`] = false;
+  // reseta status "pronto"/"finalizou" de todos para a próxima rodada
+  Object.keys(room.players).forEach(pid=>{
+    updates[`players/${pid}/status`] = "jogando";
+    updates[`players/${pid}/roundDone`] = false;
+  });
+
+  await db.ref("rooms/" + state.roomId).update(updates);
+}
+
+function runCountdown(){
+  showScreen("screen-countdown");
+  let n = 3;
+  const el = document.getElementById("countdown-number");
+  el.textContent = n;
+  const interval = setInterval(async ()=>{
+    n--;
+    if (n <= 0){
+      clearInterval(interval);
+      if (state.isHost){
+        const room = state.currentRoomData;
+        const durationMs = room.settings.roundSeconds * 1000;
+        await db.ref("rooms/" + state.roomId).update({
+          status: "playing",
+          roundStartAt: firebase.database.ServerValue.TIMESTAMP,
+          roundDurationMs: durationMs
+        });
+      }
+      return;
+    }
+    el.textContent = n;
+  }, 1000);
+}
+
+/* ============================================================================
+   TELA DE JOGO
+============================================================================ */
+let gameTimerInterval = null;
+let lastBeepedSecond = null;
+
+function enterGameScreen(room){
+  showScreen("screen-game");
+  state.answers = {};
+  lastBeepedSecond = null;
+  playRoundStartSound();
+  const categories = room.settings.categories;
+  document.getElementById("game-round-label").textContent =
+    `RODADA ${room.currentRound} DE ${room.settings.totalRounds}`;
+  document.getElementById("game-letter").textContent = room.currentLetter;
+
+  const wrap = document.getElementById("game-categories");
+  wrap.innerHTML = "";
+  categories.forEach((cat, idx)=>{
+    const div = document.createElement("div");
+    div.className = "cat-input";
+    div.innerHTML = `
+      <label>${escapeHtml(cat)}</label>
+      <input type="text" data-cat-idx="${idx}" placeholder="${room.currentLetter}...">
+    `;
+    wrap.appendChild(div);
+  });
+  wrap.querySelectorAll("input").forEach(inp=>{
+    inp.addEventListener("input", ()=>{
+      const idx = inp.dataset.catIdx;
+      state.answers[idx] = inp.value;
+      // salva a resposta privada do jogador (só ele pode ler/escrever aqui)
+      db.ref(`rooms/${state.roomId}/rounds/${room.currentRound}/answers/${state.playerId}/${idx}`).set(inp.value);
+      updateStopButtonState(room); // libera o STOP na hora se completou tudo
+    });
+  });
+
+  document.getElementById("game-wait-msg").style.display = "none";
+  const stopBtnInit = document.getElementById("btn-stop");
+  stopBtnInit.disabled = true;
+  stopBtnInit.textContent = "Preencha todos os campos para liberar o STOP";
+
+  clearInterval(gameTimerInterval);
+  gameTimerInterval = setInterval(()=> tickTimer(room), 250);
+  tickTimer(room);
+}
+
+function tickTimer(room){
+  if (!room.roundStartAt || !room.roundDurationMs) return;
+  const endAt = room.roundStartAt + room.roundDurationMs;
+  const remainingMs = Math.max(0, endAt - serverNow());
+  const remainingSec = Math.ceil(remainingMs/1000);
+  const totalSec = room.roundDurationMs/1000;
+
+  const mm = String(Math.floor(remainingSec/60)).padStart(2,"0");
+  const ss = String(remainingSec%60).padStart(2,"0");
+  const timerEl = document.getElementById("game-timer");
+  timerEl.textContent = `${mm}:${ss}`;
+  timerEl.className = "timer" + (remainingSec <= 10 ? " low" : "");
+  document.getElementById("game-timer-bar").style.width = `${(remainingMs/room.roundDurationMs)*100}%`;
+
+  // Beep nos últimos 5 segundos da rodada (uma vez por segundo, não a cada tick)
+  if (remainingSec > 0 && remainingSec <= 5 && remainingSec !== lastBeepedSecond){
+    lastBeepedSecond = remainingSec;
+    playCountdownTickSound();
+  }
+
+  // O STOP libera quando o tempo mínimo de bloqueio passar OU quando o
+  // jogador já tiver preenchido todos os campos — o que vier primeiro.
+  if (remainingMs > 0){
+    updateStopButtonState(room);
+  }
+
+  if (remainingMs <= 0){
+    clearInterval(gameTimerInterval);
+    lockAnswers();
+    if (state.isHost){
+      db.ref(`rooms/${state.roomId}/status`).set("reveal");
+    }
+  }
+}
+
+function updateGameLive(room){
+  // mantém a tela sincronizada caso outro jogador aperte STOP primeiro
+  if (room.status !== "playing") return;
+}
+
+function lockAnswers(){
+  document.querySelectorAll("#game-categories input").forEach(i => i.disabled = true);
+  document.getElementById("btn-stop").disabled = true;
+  document.getElementById("game-wait-msg").style.display = "block";
+}
+
+// Verifica se o jogador já preencheu todas as categorias da rodada.
+function areAllCategoriesFilled(){
+  const inputs = document.querySelectorAll("#game-categories input");
+  if (inputs.length === 0) return false;
+  return Array.from(inputs).every(inp => inp.value.trim().length > 0);
+}
+
+// Libera o STOP só quando o jogador já preencheu todos os campos.
+function updateStopButtonState(room){
+  const stopBtn = document.getElementById("btn-stop");
+  if (areAllCategoriesFilled()){
+    stopBtn.disabled = false;
+    stopBtn.textContent = "STOP!";
+  } else {
+    stopBtn.disabled = true;
+    stopBtn.textContent = "Preencha todos os campos para liberar o STOP";
+  }
+}
+
+document.getElementById("btn-stop").onclick = async ()=>{
+  lockAnswers();
+  await db.ref(`rooms/${state.roomId}`).update({
+    status: "reveal",
+    stoppedBy: state.playerId
+  });
+};
+
+/* ============================================================================
+   REVELAÇÃO E VALIDAÇÃO
+============================================================================ */
+function enterRevealScreen(room){
+  clearInterval(gameTimerInterval);
+  showScreen("screen-reveal");
+  state.invalidMarks = {};
+  playStopSound();
+  renderRevealTable(room);
+  if (state.isHost) runAIValidationAndScore(room);
+}
+
+function updateRevealLive(room){
+  renderRevealTable(room);
+}
+
+async function renderRevealTable(room){
+  const roundNum = room.currentRound;
+  const answersSnap = await db.ref(`rooms/${state.roomId}/rounds/${roundNum}/answers`).get();
+  const answers = answersSnap.val() || {};
+  const categories = room.settings.categories;
+  const players = room.players;
+
+  const table = document.getElementById("reveal-table");
+  let html = "<tr><th>Categoria</th>";
+  Object.values(players).forEach(p => html += `<th>${escapeHtml(p.name)}</th>`);
+  html += "</tr>";
+
+  categories.forEach((cat, idx)=>{
+    html += `<tr><td><strong>${escapeHtml(cat)}</strong></td>`;
+    Object.keys(players).forEach(pid=>{
+      const val = (answers[pid] && answers[pid][idx]) ? answers[pid][idx] : "";
+      const markKey = `${pid}_${idx}`;
+      const isMarked = !!state.invalidMarks[markKey];
+      html += `<td class="${isMarked?'marked-invalid':''}">${escapeHtml(val) || "<em>vazio</em>"}</td>`;
+    });
+    html += "</tr>";
+  });
+  table.innerHTML = html;
+
+  buildAIVerificationText(room, answers);
+}
+
+/* ============================================================================
+   TEXTO PRONTO PARA CONFERÊNCIA (ex: colar numa IA para checar as respostas)
+   Formato exato pedido:
+   Letra: C
+   Categorias: Nome, Animal, Comida, Cidade, Objeto
+   Jogador 1: Carlos | Cachorro | Cadeira | Campinas | Celular
+   Jogador 2: ...
+============================================================================ */
+function buildAIVerificationText(room, answers){
+  const aiCard = document.getElementById("reveal-ai-verify-card");
+  aiCard.style.display = state.isHost ? "block" : "none";
+  if (!state.isHost) return; // esse texto é só para o host ver
+
+  const categories = room.settings.categories;
+  const playerIds = Object.keys(room.players || {});
+
+  let text = `Letra: ${room.currentLetter}\n`;
+  text += `Categorias: ${categories.join(", ")}\n`;
+
+  playerIds.forEach((pid)=>{
+    const playerName = room.players[pid] ? room.players[pid].name : "Jogador";
+    const values = categories.map((cat, catIdx)=>{
+      const val = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
+      return val || "-";
+    });
+    text += `${playerName}: ${values.join(" | ")}\n`;
+  });
+
+  document.getElementById("ai-verify-text").value = text.trim();
+}
+
+document.getElementById("btn-copy-ai-text").onclick = ()=>{
+  const textarea = document.getElementById("ai-verify-text");
+  textarea.select();
+  textarea.setSelectionRange(0, 999999);
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(textarea.value).catch(()=> document.execCommand("copy"));
+  } else {
+    document.execCommand("copy");
+  }
+  const btn = document.getElementById("btn-copy-ai-text");
+  const original = btn.textContent;
+  btn.textContent = "Copiado!";
+  setTimeout(()=> btn.textContent = original, 1500);
+};
+
+/* ============================================================================
+   VALIDAÇÃO AUTOMÁTICA DAS RESPOSTAS — FAIL-CLOSED (tudo começa inválido)
+   ----------------------------------------------------------------------------
+   Princípio central: uma resposta só conta ponto se passar em TODOS os
+   filtros abaixo. Qualquer falha de rede, de formatação da resposta da IA,
+   ou ausência de veredito pra uma célula específica resulta em INVÁLIDA,
+   nunca em válida por omissão — ao contrário da versão anterior, que fazia
+   o oposto (só invalidava o que a IA dissesse explicitamente "inválido", e
+   tudo o mais virava válido por padrão).
+
+   Ordem das checagens, para cada resposta:
+   1. Vazia, curta demais, ou evasiva/genérica ("não sei", "???", etc.)
+      → INVÁLIDA, decidido aqui no código, sem perguntar nada pra IA.
+   2. Começa com a letra sorteada (comparação feita AQUI, com acentos
+      normalizados) → se não começar, INVÁLIDA. A IA nunca decide isso
+      sozinha; essa checagem é sempre recalculada de forma independente.
+   3. Só então a resposta é enviada pra IA, que julga exclusivamente se
+      ela de fato pertence à categoria (uma palavra real não é válida pra
+      qualquer categoria — "Mesa" não é Animal, "Macaco" não é Objeto).
+      Se a IA não responder claramente "true" pra essa célula específica,
+      o resultado fica INVÁLIDA (fail-closed) — nunca válida por omissão.
+============================================================================ */
+
+// respostas evasivas/sem significado real — sempre inválidas, não importa a letra
+const GENERIC_REJECT_PHRASES = [
+  "nao sei","sei la","sei nao","nao sei nao","nao faco ideia","nao tenho ideia",
+  "nao lembro","nao consigo lembrar","qualquer coisa","qualquer um","nada",
+  "nenhum","nenhuma","nao tem","nao existe","nao ha","branco","vazio",
+  "idk","n sei","nsei","sei"
+];
+
+function normalizeForMatch(str){
+  return (str || "")
+    .toString()
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, ""); // remove acentos (á->a, ç->c, etc.)
+}
+
+// Filtros locais que, sozinhos, já reprovam uma resposta — sem depender da IA.
+function isHardRejectedAnswer(raw){
+  const norm = normalizeForMatch(raw).replace(/\s+/g, " ").trim();
+  if (!norm) return true;                              // vazia
+  if (norm.replace(/\s/g,"").length < 2) return true;   // curta demais pra identificar algo
+  if (GENERIC_REJECT_PHRASES.includes(norm)) return true; // evasiva/genérica
+  const noSpaces = norm.replace(/\s/g,"");
+  if (/^(.)\1+$/.test(noSpaces)) return true;           // mesmo caractere repetido ("aaaa", "????")
+  if (!/[a-z]/.test(norm)) return true;                 // sem nenhuma letra (só números/símbolos)
+  return false;
+}
+
+// Checagem de letra — SEMPRE feita aqui no código, nunca delegada à IA.
+function answerStartsWithLetter(raw, letter){
+  const normAnswer = normalizeForMatch(raw);
+  const normLetter = normalizeForMatch(letter);
+  return normAnswer.length > 0 && normLetter.length > 0 && normAnswer[0] === normLetter[0];
+}
+
+/* ============================================================================
+   Dispara a validação ao entrar na tela de revelação. Só o HOST executa
+   (só ele tem permissão de escrever pontuação — ver regras do Firebase).
+============================================================================ */
+async function runAIValidationAndScore(room){
+  const statusEl = document.getElementById("reveal-status-msg");
+  const roundNum = room.currentRound;
+  const categories = room.settings.categories;
+  const playerIds = Object.keys(room.players || {});
+  const letter = room.currentLetter;
+
+  const answersSnap = await db.ref(`rooms/${state.roomId}/rounds/${roundNum}/answers`).get();
+  const answers = answersSnap.val() || {};
+
+  statusEl.textContent = "A IA está validando as respostas...";
+
+  clearError("reveal-ai-error");
+  let finalInvalidMarks;
+  try{
+    const aiValidityMap = await validateAnswersWithHorde(letter, playerIds, categories, answers);
+    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap);
+  }catch(e){
+    console.error("Falha na validação por IA — aplicando só os filtros locais (letra, vazio, respostas evasivas):", e);
+    showError("reveal-ai-error", "A IA não conseguiu validar (" + (e && e.message ? e.message : e) + "). Por isso as respostas que dependiam dela foram marcadas como inválidas.");
+    // Sem a IA disponível não dá pra confirmar o pertencimento à categoria,
+    // mas os filtros locais continuam valendo normalmente: letra errada,
+    // resposta vazia e respostas evasivas continuam sempre inválidas.
+    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, {});
+  }
+
+  state.invalidMarks = finalInvalidMarks;
+  renderRevealTable(room);
+  statusEl.textContent = "Calculando pontuação...";
+
+  // se a IA falhou, segura a tela uns segundos pra dar tempo de ler o erro
+  if (document.getElementById("reveal-ai-error").classList.contains("show")){
+    await new Promise(resolve => setTimeout(resolve, 10000));
+  }
+
+  await finalizeScoresForRound(room, answers, finalInvalidMarks);
+}
+
+/* ============================================================================
+   Combina os filtros locais com o veredito da IA. Essa é a ÚNICA função que
+   decide a validade final de cada resposta — nem a IA, nem nenhuma outra
+   parte do código, tem autoridade sozinha sobre esse resultado.
+============================================================================ */
+function computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap){
+  const invalidMarks = {};
+  playerIds.forEach(pid=>{
+    categories.forEach((cat, catIdx)=>{
+      const raw = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
+      const key = `${pid}_${catIdx}`;
+
+      if (isHardRejectedAnswer(raw)){ invalidMarks[key] = true; return; }
+      if (!answerStartsWithLetter(raw, letter)){ invalidMarks[key] = true; return; }
+
+      // passou nos filtros locais — a palavra em si existe e começa com a
+      // letra certa, mas só conta ponto se a IA confirmar que pertence à
+      // categoria. Se a IA não respondeu claramente "true" pra essa célula
+      // (falha, item ausente, formato inesperado), o padrão é INVÁLIDA.
+      invalidMarks[key] = aiValidityMap[key] !== true;
+    });
+  });
+  return invalidMarks;
+}
+
+/* ============================================================================
+   Pergunta pra IA, usando resposta em JSON estruturado, SOMENTE sobre as
+   categorias que já passaram nos filtros locais (vazio/evasiva/letra errada
+   já foram descartadas antes, sem gastar chamada de IA com isso). A IA
+   avalia exclusivamente se a resposta pertence de fato à categoria.
+============================================================================ */
+async function hordeFetchJson(path, options){
+  const opts = options || {};
+  opts.headers = Object.assign({
+    "Content-Type": "application/json",
+    "apikey": HORDE_API_KEY,
+    "Client-Agent": HORDE_CLIENT_AGENT
+  }, opts.headers || {});
+  const res = await fetch(HORDE_BASE_URL + path, opts);
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  if (!res.ok){
+    const msg = (data && data.message) ? data.message : "";
+    throw new Error("Horda IA respondeu com erro HTTP " + res.status + (msg ? " (" + msg + ")" : ""));
+  }
+  return data;
+}
+
+// Escolhe até 3 modelos de texto disponíveis agora na Horda (prefere modelos
+// maiores, de 7B pra cima, e os com menor tempo de espera). Se a lista falhar,
+// devolve [] e o pedido vai sem filtro de modelo (qualquer worker aceita).
+async function pickHordeModels(){
+  try{
+    const list = await hordeFetchJson("/status/models?type=text", { method: "GET" });
+    if (!Array.isArray(list)) return [];
+    let models = list.filter(m => m && m.name && m.count > 0);
+    const sizeOf = m => {
+      const match = String(m.name).match(/(\d+(?:\.\d+)?)\s*[bB]\b/);
+      return match ? parseFloat(match[1]) : 0;
+    };
+    const big = models.filter(m => sizeOf(m) >= 7);
+    if (big.length > 0) models = big;
+    models.sort((a, b) => (a.eta || 0) - (b.eta || 0));
+    return models.slice(0, 3).map(m => m.name);
+  }catch(e){
+    console.warn("Não consegui listar modelos da Horda — vai sem filtro de modelo:", e);
+    return [];
+  }
+}
+
+function buildHordePrompt(items){
+  let p = `### Instruction:\n`;
+  p += `Você é um juiz RIGOROSO de uma partida de Stop/Adedonha. Para CADA item da lista, decida se a resposta `;
+  p += `realmente identifica, de forma clara, um elemento que pertence à categoria informada.\n\n`;
+  p += `Regras:\n`;
+  p += `1. Palavra real não vale pra qualquer categoria. Exemplos INVÁLIDOS: "Mesa" não é Animal; "Macaco" não é Objeto; "Azul" não é Fruta.\n`;
+  p += `2. Respostas evasivas ou sem sentido ("não sei", "sei lá", "qualquer coisa", "???", letras aleatórias) são sempre INVÁLIDAS.\n`;
+  p += `3. Avalie a resposta inteira, exatamente como foi escrita.\n`;
+  p += `4. Na dúvida genuína, marque como INVÁLIDA (valida = false).\n`;
+  p += `5. NÃO avalie a letra inicial, isso já foi conferido. Avalie só o pertencimento à categoria.\n\n`;
+  p += `Responda SOMENTE com um array JSON, um objeto por item, na mesma ordem, neste formato:\n`;
+  p += `[{"index": 1, "valida": true}, {"index": 2, "valida": false}]\n`;
+  p += `"valida" deve ser exatamente true ou false.\n\n`;
+  p += `### Input:\n${JSON.stringify(items)}\n\n`;
+  p += `### Response:\n[`;
+  return p;
+}
+
+// Extrai {index -> boolean} do texto devolvido. Tenta JSON completo; se o
+// modelo cortou ou enrolou, recupera item por item com regex.
+function parseHordeVerdicts(rawText){
+  const text = "[" + String(rawText || "");
+  const out = {};
+  try{
+    const match = text.match(/\[[\s\S]*\]/);
+    if (match){
+      const arr = JSON.parse(match[0]);
+      if (Array.isArray(arr)){
+        arr.forEach(it => {
+          if (it && it.index != null) out[Number(it.index)] = (it.valida === true);
+        });
+      }
+    }
+  }catch(e){ /* cai pro regex abaixo */ }
+  if (Object.keys(out).length === 0){
+    const re = /"index"\s*:\s*(\d+)[^{}]*?"valida"\s*:\s*(true|false)/g;
+    let m;
+    while ((m = re.exec(text)) !== null){
+      out[Number(m[1])] = (m[2] === "true");
+    }
+  }
+  return out;
+}
+
+async function runHordeBatch(items, models){
+  const body = {
+    prompt: buildHordePrompt(items),
+    params: {
+      n: 1,
+      max_context_length: 2048,
+      max_length: Math.min(512, 40 + items.length * 18),
+      temperature: 0.1,
+      top_p: 0.9,
+      rep_pen: 1.0,
+      stop_sequence: ["###"]
+    }
+  };
+  if (models.length > 0) body.models = models;
+
+  const created = await hordeFetchJson("/generate/text/async", {
+    method: "POST",
+    body: JSON.stringify(body)
+  });
+  if (!created || !created.id) throw new Error("Horda IA não devolveu o id do pedido.");
+
+  const startedAt = Date.now();
+  while (true){
+    if (Date.now() - startedAt > HORDE_TIMEOUT_MS){
+      try{ await hordeFetchJson("/generate/text/status/" + created.id, { method: "DELETE" }); }catch(e){}
+      throw new Error("Horda IA demorou demais (fila cheia).");
+    }
+    await new Promise(r => setTimeout(r, HORDE_POLL_INTERVAL_MS));
+    const st = await hordeFetchJson("/generate/text/status/" + created.id, { method: "GET" });
+    if (st && st.faulted) throw new Error("Horda IA falhou ao gerar a resposta.");
+    if (st && st.done){
+      const gen = st.generations && st.generations[0];
+      if (!gen || !gen.text) throw new Error("Horda IA terminou sem texto.");
+      return parseHordeVerdicts(gen.text);
+    }
+  }
+}
+
+async function validateAnswersWithHorde(letter, playerIds, categories, answers){
+  const cells = [];
+  playerIds.forEach(pid=>{
+    categories.forEach((cat, catIdx)=>{
+      const raw = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
+      if (isHardRejectedAnswer(raw)) return;
+      if (!answerStartsWithLetter(raw, letter)) return;
+      cells.push({ pid, catIdx, categoria: categories[catIdx], resposta: raw });
+    });
+  });
+
+  if (cells.length === 0) return {}; // nada passou nos filtros locais — nem precisa perguntar pra IA
+
+  const models = await pickHordeModels();
+
+  // divide em lotes pequenos (modelos pequenos erram menos e a resposta cabe no limite)
+  const batches = [];
+  for (let i = 0; i < cells.length; i += HORDE_CELLS_PER_BATCH){
+    batches.push(cells.slice(i, i + HORDE_CELLS_PER_BATCH));
+  }
+
+  const results = await Promise.allSettled(batches.map(async (batchCells)=>{
+    const items = batchCells.map((c, i)=> ({ index: i + 1, categoria: c.categoria, resposta: c.resposta }));
+    let verdicts;
+    try{
+      verdicts = await runHordeBatch(items, models);
+    }catch(e){
+      // uma segunda tentativa só se foi problema de formato/texto, não de fila
+      if (String(e && e.message).includes("demorou demais")) throw e;
+      verdicts = await runHordeBatch(items, models);
+    }
+    if (Object.keys(verdicts).length === 0) throw new Error("Resposta da IA veio num formato que não deu pra ler.");
+    return { batchCells, verdicts };
+  }));
+
+  const validityMap = {};
+  let failed = 0;
+  let firstError = null;
+  results.forEach(r=>{
+    if (r.status !== "fulfilled"){
+      failed++;
+      if (!firstError) firstError = r.reason;
+      return;
+    }
+    const { batchCells, verdicts } = r.value;
+    batchCells.forEach((cell, i)=>{
+      // só exatamente `true` conta como válida; item ausente = inválida
+      if (verdicts[i + 1] === true) validityMap[`${cell.pid}_${cell.catIdx}`] = true;
+    });
+  });
+
+  if (failed === batches.length){
+    throw firstError || new Error("Horda IA não respondeu.");
+  }
+  if (failed > 0){
+    console.warn("Alguns lotes da Horda IA falharam:", firstError);
+    showError("reveal-ai-error", "A IA não conseguiu validar parte das respostas (" +
+      (firstError && firstError.message ? firstError.message : firstError) +
+      "). As respostas dessa parte foram marcadas como inválidas.");
+  }
+
+  return validityMap;
+}
+
+/* ============================================================================
+   Calcula e grava a pontuação da rodada a partir do veredito final
+   (computeFinalInvalidMarks). Não reavalia nada — só soma pontos.
+============================================================================ */
+async function finalizeScoresForRound(room, answers, invalidMarks){
+  const roundNum = room.currentRound;
+  const categories = room.settings.categories;
+  const players = room.players;
+
+  const scores = {};
+  Object.keys(players).forEach(pid => scores[pid] = 0);
+
+  categories.forEach((cat, idx)=>{
+    const valuesByPlayer = {};
+    Object.keys(players).forEach(pid=>{
+      const key = `${pid}_${idx}`;
+      const raw = (answers[pid] && answers[pid][idx]) ? answers[pid][idx].trim() : "";
+      const isValid = raw && !invalidMarks[key];
+      valuesByPlayer[pid] = isValid ? normalizeForMatch(raw) : null;
+    });
+
+    const counts = {};
+    Object.values(valuesByPlayer).forEach(v=>{
+      if (v) counts[v] = (counts[v]||0)+1;
+    });
+
+    Object.entries(valuesByPlayer).forEach(([pid, v])=>{
+      if (!v) return; // vazio ou inválido = 0 pontos
+      scores[pid] += counts[v] === 1 ? 10 : 5; // única = 10, repetida = 5
+    });
+  });
+
+  const updates = {};
+  Object.entries(scores).forEach(([pid, pts])=>{
+    updates[`rounds/${roundNum}/scores/${pid}`] = pts;
+    updates[`players/${pid}/score`] = (players[pid].score || 0) + pts;
+  });
+  updates["status"] = "scoreboard";
+
+  await db.ref("rooms/" + state.roomId).update(updates);
+}
+
+/* ============================================================================
+   PLACAR DA RODADA
+============================================================================ */
+function enterScoreboardScreen(room){
+  showScreen("screen-scoreboard");
+  renderScoreboard(room);
+}
+function updateScoreboardLive(room){ renderScoreboard(room); }
+
+function renderScoreboard(room){
+  const title = document.getElementById("scoreboard-title");
+  title.textContent = `PLACAR — RODADA ${room.currentRound} DE ${room.settings.totalRounds}`;
+
+  const list = document.getElementById("scoreboard-list");
+  const ranked = Object.entries(room.players)
+    .sort((a,b) => (b[1].score||0) - (a[1].score||0));
+
+  list.innerHTML = "";
+  ranked.forEach(([pid,p], i)=>{
+    const roundPts = (room.rounds && room.rounds[room.currentRound] && room.rounds[room.currentRound].scores)
+      ? (room.rounds[room.currentRound].scores[pid] || 0) : 0;
+    const kickBtn = (state.isHost && pid !== state.playerId)
+      ? `<button class="btn-sm btn-danger" data-kick="${pid}" style="margin-left:8px;">expulsar</button>` : "";
+    const li = document.createElement("li");
+    li.innerHTML = `<span><span class="rank">${i+1}º</span>${avatarHtml(p.avatar, "list")}${escapeHtml(p.name)}</span>
+                     <span><span class="points">${p.score||0} <span class="hint" style="margin:0; display:inline;">(+${roundPts})</span></span>${kickBtn}</span>`;
+    list.appendChild(li);
+  });
+  list.querySelectorAll("[data-kick]").forEach(btn=>{
+    btn.onclick = ()=> kickPlayer(btn.dataset.kick);
+  });
+
+  const isLastRound = room.currentRound >= room.settings.totalRounds;
+  document.getElementById("btn-next-round").style.display = state.isHost ? "block" : "none";
+  document.getElementById("btn-next-round").textContent = isLastRound ? "Ver resultado final" : "Próxima rodada";
+  document.getElementById("scoreboard-wait-msg").style.display = state.isHost ? "none" : "block";
+}
+
+document.getElementById("btn-next-round").onclick = async ()=>{
+  const room = state.currentRoomData;
+  const isLastRound = room.currentRound >= room.settings.totalRounds;
+  if (isLastRound){
+    await db.ref("rooms/" + state.roomId + "/status").set("finished");
+  } else {
+    startNextRound(false);
+  }
+};
+
+/* ============================================================================
+   TELA FINAL
+============================================================================ */
+function enterFinalScreen(room){
+  showScreen("screen-final");
+  const ranked = Object.entries(room.players).sort((a,b)=> (b[1].score||0)-(a[1].score||0));
+  document.getElementById("final-winner").textContent =
+    ranked.length ? `🏆 ${ranked[0][1].name} venceu!` : "";
+
+  const list = document.getElementById("final-list");
+  list.innerHTML = "";
+  ranked.forEach(([pid,p], i)=>{
+    const li = document.createElement("li");
+    li.innerHTML = `<span><span class="rank">${i+1}º</span>${avatarHtml(p.avatar, "list")}${escapeHtml(p.name)}</span><span class="points">${p.score||0} pts</span>`;
+    list.appendChild(li);
+  });
+
+  document.getElementById("btn-play-again").style.display = state.isHost ? "block" : "none";
+
+  recordPlayerStats(room);
+}
+
+async function playAgain(){
+  if (!state.isHost) return;
+  const room = state.currentRoomData;
+  const updates = {
+    status: "lobby",
+    currentRound: 0,
+    currentLetter: null,
+    usedLetters: {},
+    rounds: null,
+    stoppedBy: null
+  };
+  Object.keys(room.players || {}).forEach(pid=>{
+    updates[`players/${pid}/score`] = 0;
+    updates[`players/${pid}/ready`] = false;
+    updates[`players/${pid}/status`] = "online";
+  });
+  await db.ref("rooms/" + state.roomId).update(updates);
+}
+document.getElementById("btn-play-again").onclick = playAgain;
+
+document.getElementById("btn-back-home").onclick = async ()=>{
+  if (state.roomId && state.playerId){
+    state.leavingVoluntarily = true;
+    await removePlayerAndMaybeDeleteRoom(state.roomId, state.playerId);
+  }
+  goHome();
+};
+
+/* ============================================================================
+   UTILS
+============================================================================ */
+function goHome(){
+  if (roomSelfDestructRegistered && state.roomId){
+    db.ref(`rooms/${state.roomId}`).onDisconnect().cancel();
+    roomSelfDestructRegistered = false;
+  }
+  state.unsubscribers.forEach(fn=>fn());
+  state.unsubscribers = [];
+  if (state.roomRef) state.roomRef.off();
+  state.roomId = null; state.playerId = null; state.isHost = false;
+  state.leavingVoluntarily = false;
+  state.processingOfflineRemoval.clear();
+  lastStatus = null;
+  clearInterval(offlineCheckInterval);
+  clearInterval(roomCloseCheckInterval);
+
+  document.getElementById("chat-toggle-btn").style.display = "none";
+  document.getElementById("chat-panel").classList.remove("open");
+  document.getElementById("chat-messages").innerHTML = "";
+  chatUnread = 0;
+  updateChatBadge();
+  state.lastChatSentAt = 0;
+  setChatSendingEnabled(true);
+
+  showScreen("screen-home");
+  loadGlobalLeaderboard();
+}
+function escapeHtml(str){
+  const div = document.createElement("div");
+  div.textContent = str ?? "";
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>
