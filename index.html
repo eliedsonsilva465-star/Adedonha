@@ -463,7 +463,7 @@
 
   <h1 class="brand">Adedonha</h1>
   <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
-  <span class="version-tag">v2.7.0</span>
+  <span class="version-tag">v2.8.0</span>
 
   <div id="config-warning" class="config-warning" style="display:none;"></div>
 
@@ -761,6 +761,7 @@
     <button class="quick-emoji" data-emoji="😅">😅</button>
     <button class="quick-emoji" data-emoji="💀">💀</button>
   </div>
+  <p id="chat-mute-hint" style="display:none; margin:6px 12px 0; font-size:.85rem; font-weight:700; color:var(--danger);"></p>
   <div class="chat-input-row">
     <input type="text" id="chat-input" maxlength="200" placeholder="Escreva uma mensagem...">
     <button class="btn btn-primary" id="chat-send-btn">Enviar</button>
@@ -858,7 +859,7 @@ const CHAT_SLOW_MODE_MS = 5000; // intervalo mínimo entre mensagens de um mesmo
 const SALA_TEMPO_MAXIMO_MINUTOS = 30; /*TEMPO MAXIMO DA SALA*/ // minutos até a sala fechar e ser apagada automaticamente
 const HORDE_API_KEY = "ihHzsQUqxjDg4935grlbbw";
 const HORDE_BASE_URL = "https://aihorde.net/api/v2";
-const HORDE_CLIENT_AGENT = "AdedonhaOnline:2.7.0:anonymous";
+const HORDE_CLIENT_AGENT = "AdedonhaOnline:2.8.0:anonymous";
 const HORDE_TIMEOUT_MS = 75000;        // tempo máximo esperando a fila da Horda por lote
 const HORDE_POLL_INTERVAL_MS = 2500;   // de quanto em quanto tempo consulta o status
 const HORDE_CELLS_PER_BATCH = 15;      // quantas respostas vão em cada pedido à IA
@@ -1702,6 +1703,20 @@ function setupChat(roomId){
   const chatRef = db.ref(`rooms/${roomId}/chat`).limitToLast(100);
   const alreadyRendered = new Set();
 
+  chatMutedUntil = 0;
+  updateChatMuteUI();
+  const muteRef = db.ref(`rooms/${roomId}/chatMutes/${state.playerId}`);
+  const muteCb = (snap)=>{
+    chatMutedUntil = Number(snap.val()) || 0;
+    updateChatMuteUI();
+  };
+  muteRef.on("value", muteCb);
+  state.unsubscribers.push(()=>{
+    muteRef.off("value", muteCb);
+    chatMutedUntil = 0;
+    updateChatMuteUI();
+  });
+
   chatRef.once("value").then(initialSnap=>{
     initialSnap.forEach(child=>{
       alreadyRendered.add(child.key);
@@ -1776,6 +1791,142 @@ document.getElementById("chat-close-btn").onclick = ()=>{
   document.getElementById("chat-panel").classList.remove("open");
 };
 
+/* ============================================================================
+   FILTRO DE PALAVRAS DO CHAT — a lista fica no Firebase (nada no código)
+   ----------------------------------------------------------------------------
+   Nó no Realtime Database:
+     chatFilter/words        -> texto com palavras separadas por vírgula
+                                (ex: "palavra1, palavra2, palavra3")
+                                OU uma lista de filhos, cada um com uma palavra
+     chatFilter/muteSeconds  -> (opcional) segundos de silêncio. Padrão: 60
+   A lista é lida em tempo real: mudou no Firebase, vale na hora, sem
+   precisar atualizar o jogo. Ignora maiúsculas e acentos, e só pega a
+   palavra inteira (bloquear "pau" não afeta "pausa").
+   Quem escreve uma palavra bloqueada: a palavra vira ****, a mensagem
+   sai assim mesmo e a pessoa fica silenciada — só consegue mandar emoji.
+============================================================================ */
+const CHAT_MUTE_DEFAULT_SECONDS = 60;
+let chatFilter = { regex: null, muteSeconds: CHAT_MUTE_DEFAULT_SECONDS };
+let chatFilterRef = null;
+let chatMutedUntil = 0;
+let chatMuteTimer = null;
+
+// Versão da string sem acento e em minúsculas, guardando de qual posição do
+// texto original veio cada letra (pra poder pôr os asteriscos no lugar certo).
+function normalizeChatWithMap(str){
+  let norm = "";
+  const map = [];
+  const text = String(str);
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if (/[\u0300-\u036f\u200b-\u200d\u2060\ufeff\u00ad]/.test(ch)) continue; // acento solto / invisível
+    const n = ch.normalize("NFD").toLowerCase().replace(/[\u0300-\u036f]/g, "");
+    for (const c of n){ norm += c; map.push(i); }
+  }
+  return { norm, map };
+}
+
+function parseChatFilterWords(val){
+  let list = [];
+  if (typeof val === "string") list = val.split(/[,;\n]+/);
+  else if (Array.isArray(val)) list = val;
+  else if (val && typeof val === "object") list = Object.values(val);
+  return list
+    .filter(w => typeof w === "string")
+    .map(w => normalizeChatWithMap(w.trim()).norm.replace(/\s+/g, " ").trim())
+    .filter(w => w.length >= 2);
+}
+
+function startChatFilterListener(){
+  if (chatFilterRef || !firebaseReady) return;
+  chatFilterRef = db.ref("chatFilter");
+  chatFilterRef.on("value", (snap)=>{
+    const v = snap.val() || {};
+    const words = Array.from(new Set(parseChatFilterWords(v.words)))
+      .sort((a, b) => b.length - a.length);
+    chatFilter.regex = words.length > 0
+      ? new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")).join("|"), "g")
+      : null;
+    const secs = Number(v.muteSeconds);
+    chatFilter.muteSeconds = (secs > 0 && secs <= 3600) ? secs : CHAT_MUTE_DEFAULT_SECONDS;
+  }, (err)=>{
+    console.warn("Não consegui ler chatFilter (confira as regras do Firebase):", err);
+  });
+}
+
+// Troca por * as palavras bloqueadas. Devolve { text, blocked }.
+function applyChatFilter(text){
+  if (!chatFilter.regex) return { text, blocked: false };
+  const { norm, map } = normalizeChatWithMap(text);
+  const re = chatFilter.regex;
+  re.lastIndex = 0;
+  const isWordChar = c => !!c && /[\p{L}\p{N}]/u.test(c);
+  const spans = [];
+  let m;
+  while ((m = re.exec(norm)) !== null){
+    if (m[0].length === 0){ re.lastIndex++; continue; }
+    const start = m.index, end = start + m[0].length;
+    if (isWordChar(norm[start - 1]) || isWordChar(norm[end])){ re.lastIndex = start + 1; continue; }
+    let origEnd = map[end - 1] + 1;
+    while (origEnd < text.length && /[\u0300-\u036f]/.test(text[origEnd])) origEnd++;
+    spans.push([map[start], origEnd]);
+  }
+  if (spans.length === 0) return { text, blocked: false };
+  const chars = String(text).split("");
+  spans.forEach(([a, b])=>{
+    for (let i = a; i < b; i++){ if (!/\s/.test(chars[i])) chars[i] = "*"; }
+  });
+  return { text: chars.join(""), blocked: true };
+}
+
+function isEmojiOnly(text){
+  return /^[\s\p{Extended_Pictographic}\u200d\ufe0f\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}]+$/u.test(text);
+}
+
+function isChatMuted(){
+  return chatMutedUntil > serverNow();
+}
+
+function formatMuteDuration(seconds){
+  if (seconds % 60 === 0){
+    const m = seconds / 60;
+    return m + (m === 1 ? " minuto" : " minutos");
+  }
+  return seconds + " segundos";
+}
+
+function updateChatMuteUI(){
+  const hint = document.getElementById("chat-mute-hint");
+  const input = document.getElementById("chat-input");
+  clearInterval(chatMuteTimer);
+  chatMuteTimer = null;
+
+  const paint = ()=>{
+    const left = Math.ceil((chatMutedUntil - serverNow()) / 1000);
+    if (left <= 0){
+      hint.style.display = "none";
+      input.placeholder = "Escreva uma mensagem...";
+      if (chatMuteTimer){ clearInterval(chatMuteTimer); chatMuteTimer = null; }
+      return false;
+    }
+    hint.style.display = "block";
+    hint.textContent = "Você está silenciado por mais " + left + "s — só pode enviar emojis.";
+    input.placeholder = "Silenciado: só emojis (" + left + "s)";
+    return true;
+  };
+  if (paint()) chatMuteTimer = setInterval(paint, 1000);
+}
+
+async function muteSelfInChat(){
+  const seconds = chatFilter.muteSeconds;
+  chatMutedUntil = serverNow() + seconds * 1000;
+  updateChatMuteUI();
+  try{
+    await db.ref(`rooms/${state.roomId}/chatMutes/${state.playerId}`).set(chatMutedUntil);
+  }catch(e){ /* não crítico: o silêncio local continua valendo */ }
+  sendRoomWarningMessage(`${state.playerName} foi silenciado por ${formatMuteDuration(seconds)} (só pode enviar emojis).`);
+}
+
 function canSendChat(){
   return (Date.now() - state.lastChatSentAt) >= CHAT_SLOW_MODE_MS;
 }
@@ -1794,15 +1945,24 @@ function sendChatMessage(){
   const input = document.getElementById("chat-input");
   const text = input.value.trim();
   if (!text || !state.roomId) return;
+
+  // silenciado: só passa mensagem feita apenas de emojis
+  if (isChatMuted() && !isEmojiOnly(text)){
+    updateChatMuteUI();
+    return;
+  }
+
+  const filtered = applyChatFilter(text);
   db.ref(`rooms/${state.roomId}/chat`).push({
     playerId: state.playerId,
     name: state.playerName,
     avatar: state.playerAvatar,
-    text: text,
+    text: filtered.text,
     timestamp: firebase.database.ServerValue.TIMESTAMP
   });
   input.value = "";
   startChatCooldown();
+  if (filtered.blocked) muteSelfInChat();
 }
 document.getElementById("chat-send-btn").onclick = sendChatMessage;
 document.getElementById("chat-input").addEventListener("keydown", (e)=>{
@@ -2017,6 +2177,7 @@ function enterRoom(roomId, playerId, isHost){
   roomRef.on("value", onRoomUpdate);
   state.unsubscribers.push(()=> roomRef.off("value", onRoomUpdate));
 
+  startChatFilterListener();
   setupChat(roomId);
   startOfflineWatch();
   startRoomCloseWatch();
