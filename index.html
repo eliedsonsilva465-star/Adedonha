@@ -262,12 +262,6 @@
   .avatar-img{ width:100%; height:100%; border-radius:50%; object-fit:cover; }
   .avatar-inline-img{ width:1.1rem; height:1.1rem; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:6px; }
   .avatar-inline-img-chat{ width:1rem; height:1rem; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:4px; }
-  .recent-room-btn{
-    display:flex; justify-content:space-between; align-items:center;
-    width:100%; padding:12px 14px; margin-bottom:8px;
-    background:var(--paper); border:1px solid var(--paper-line); border-radius:var(--radius);
-    font-family:inherit; font-size:.95rem; cursor:pointer; color:var(--ink);
-  }
   .add-category-row{ display:flex; gap:8px; margin-bottom:18px; }
   .add-category-row input{ margin-bottom:0; flex:1; }
   .add-category-row button{
@@ -327,6 +321,18 @@
   .reveal-table th{ background:#efe6d2; font-size:.82rem; text-transform:uppercase; }
   td.marked-invalid{ text-decoration:line-through; color:var(--ink-soft); background:#fbeae8; }
 
+  .rr-player{ border-top:1px dashed var(--paper-line); padding:12px 0 4px; }
+  .rr-player:first-of-type{ border-top:none; }
+  .rr-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .rr-line{ display:flex; gap:8px; align-items:flex-start; padding:5px 0; font-size:.95rem; }
+  .rr-mark{ flex-shrink:0; width:1.2rem; font-weight:700; }
+  .rr-ok .rr-mark{ color:#2e7d32; }
+  .rr-bad .rr-mark{ color:#c0392b; }
+  .rr-cat{ color:var(--ink-soft); font-size:.8rem; text-transform:uppercase; display:block; }
+  .rr-why{ color:var(--ink-soft); font-size:.8rem; display:block; }
+  .rr-pts{ margin-left:auto; flex-shrink:0; font-weight:700; font-variant-numeric:tabular-nums; }
+  .dark .rr-ok .rr-mark{ color:#7fd48a; }
+  .dark .rr-bad .rr-mark{ color:#ff8a80; }
   .score-list{ list-style:none; padding:0; margin:0; }
   .score-list li{
     display:flex; justify-content:space-between; align-items:center;
@@ -457,7 +463,7 @@
 
   <h1 class="brand">Adedonha</h1>
   <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
-  <span class="version-tag">v2.6.0</span>
+  <span class="version-tag">v2.7.0</span>
 
   <div id="config-warning" class="config-warning" style="display:none;"></div>
 
@@ -545,10 +551,6 @@
       <div class="row">
         <button class="btn btn-primary" id="btn-goto-create">Criar sala</button>
         <button class="btn btn-ghost" id="btn-goto-join">Entrar na sala</button>
-      </div>
-      <div id="mp-recent-rooms" style="display:none; margin-top:18px;">
-        <label>Salas recentes</label>
-        <div id="mp-recent-rooms-list"></div>
       </div>
     </div>
 
@@ -687,11 +689,6 @@
       <p class="error-msg" id="reveal-ai-error"></p>
     </div>
 
-    <div class="card" id="reveal-ai-verify-card">
-      <label>Texto para conferência (ex: colar numa IA)</label>
-      <textarea id="ai-verify-text" readonly rows="7" style="width:100%; font-family:inherit; font-size:.95rem; padding:12px; border:1px solid var(--paper-line); background:var(--paper); color:var(--ink); border-radius:var(--radius); resize:vertical;"></textarea>
-      <button class="btn btn-ghost" id="btn-copy-ai-text" style="margin-top:12px;">Copiar texto</button>
-    </div>
   </div>
 
   <!-- ================= SCOREBOARD ================= -->
@@ -699,6 +696,11 @@
     <div class="card">
       <span class="stamp" id="scoreboard-title">PLACAR</span>
       <ul class="score-list" id="scoreboard-list" style="margin-top:14px;"></ul>
+    </div>
+    <div class="card" id="round-results-card">
+      <span class="stamp">RESULTADO DA RODADA</span>
+      <p class="hint" style="margin-top:10px;">Cada resposta, se foi marcada como certa (✔) ou errada (✘) e o motivo.</p>
+      <div id="round-results"></div>
     </div>
     <button class="btn btn-primary" id="btn-next-round" style="display:none;">Próxima rodada</button>
     <p class="hint center" id="scoreboard-wait-msg" style="display:none;">Aguardando o host iniciar a próxima rodada...</p>
@@ -856,7 +858,7 @@ const CHAT_SLOW_MODE_MS = 5000; // intervalo mínimo entre mensagens de um mesmo
 const SALA_TEMPO_MAXIMO_MINUTOS = 30; /*TEMPO MAXIMO DA SALA*/ // minutos até a sala fechar e ser apagada automaticamente
 const HORDE_API_KEY = "ihHzsQUqxjDg4935grlbbw";
 const HORDE_BASE_URL = "https://aihorde.net/api/v2";
-const HORDE_CLIENT_AGENT = "AdedonhaOnline:2.6.0:anonymous";
+const HORDE_CLIENT_AGENT = "AdedonhaOnline:2.7.0:anonymous";
 const HORDE_TIMEOUT_MS = 75000;        // tempo máximo esperando a fila da Horda por lote
 const HORDE_POLL_INTERVAL_MS = 2500;   // de quanto em quanto tempo consulta o status
 const HORDE_CELLS_PER_BATCH = 15;      // quantas respostas vão em cada pedido à IA
@@ -1339,7 +1341,7 @@ function updateLoginUI(user){
   }
 
   renderAvatarPicker();
-  loadRecentRooms(user.uid);
+  cleanupLegacyRecentRooms(user.uid);
   loadGlobalLeaderboard();
 
   if (pendingRoomIdFromLink) resolveInviteLink();
@@ -1440,46 +1442,17 @@ async function recordPlayerStats(room){
 }
 
 /* ============================================================================
-   SALAS RECENTES (users/{uid}/recentRooms)
-   Como toda sala se apaga sozinha depois de SALA_TEMPO_MAXIMO_MINUTOS, essa
-   lista só é realmente útil pra voltar numa sala de que você acabou de sair.
+   LIMPEZA — o recurso "Salas recentes" foi removido na v2.7.0. Esta função
+   apaga, uma única vez por aparelho, o que ficou salvo em users/{uid}/recentRooms
+   no Firebase (a regra de users/$uid já permite o próprio usuário apagar).
 ============================================================================ */
-async function saveRecentRoom(uid, roomId){
+async function cleanupLegacyRecentRooms(uid){
+  const flag = "adedonha_recent_rooms_cleaned_" + uid;
   try{
-    await db.ref(`users/${uid}/recentRooms/${roomId}`).set({
-      roomId: roomId,
-      lastJoinedAt: firebase.database.ServerValue.TIMESTAMP
-    });
+    if (localStorage.getItem(flag)) return;
+    await db.ref(`users/${uid}/recentRooms`).remove();
+    localStorage.setItem(flag, "1");
   }catch(e){ /* não crítico */ }
-}
-
-async function loadRecentRooms(uid){
-  const wrap = document.getElementById("mp-recent-rooms");
-  const list = document.getElementById("mp-recent-rooms-list");
-  try{
-    const snap = await db.ref(`users/${uid}/recentRooms`).limitToLast(5).get();
-    const rooms = snap.val();
-    if (!rooms){
-      wrap.style.display = "none";
-      return;
-    }
-    const sorted = Object.values(rooms).sort((a,b)=> (b.lastJoinedAt||0) - (a.lastJoinedAt||0));
-    list.innerHTML = "";
-    sorted.forEach(r=>{
-      const btn = document.createElement("button");
-      btn.className = "recent-room-btn";
-      btn.innerHTML = `<span>${r.roomId}</span><span class="hint" style="margin:0;">entrar</span>`;
-      btn.onclick = ()=>{
-        showScreen("screen-join");
-        document.getElementById("join-roomid").value = r.roomId;
-        document.getElementById("join-password").focus();
-      };
-      list.appendChild(btn);
-    });
-    wrap.style.display = "block";
-  }catch(e){
-    wrap.style.display = "none";
-  }
 }
 
 /* ============================================================================
@@ -2048,7 +2021,6 @@ function enterRoom(roomId, playerId, isHost){
   startOfflineWatch();
   startRoomCloseWatch();
 
-  if (state.authUser) saveRecentRoom(state.authUser.uid, roomId);
 
   showScreen("screen-lobby");
 }
@@ -2452,54 +2424,7 @@ async function renderRevealTable(room){
   });
   table.innerHTML = html;
 
-  buildAIVerificationText(room, answers);
 }
-
-/* ============================================================================
-   TEXTO PRONTO PARA CONFERÊNCIA (ex: colar numa IA para checar as respostas)
-   Formato exato pedido:
-   Letra: C
-   Categorias: Nome, Animal, Comida, Cidade, Objeto
-   Jogador 1: Carlos | Cachorro | Cadeira | Campinas | Celular
-   Jogador 2: ...
-============================================================================ */
-function buildAIVerificationText(room, answers){
-  const aiCard = document.getElementById("reveal-ai-verify-card");
-  aiCard.style.display = state.isHost ? "block" : "none";
-  if (!state.isHost) return; // esse texto é só para o host ver
-
-  const categories = room.settings.categories;
-  const playerIds = Object.keys(room.players || {});
-
-  let text = `Letra: ${room.currentLetter}\n`;
-  text += `Categorias: ${categories.join(", ")}\n`;
-
-  playerIds.forEach((pid)=>{
-    const playerName = room.players[pid] ? room.players[pid].name : "Jogador";
-    const values = categories.map((cat, catIdx)=>{
-      const val = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
-      return val || "-";
-    });
-    text += `${playerName}: ${values.join(" | ")}\n`;
-  });
-
-  document.getElementById("ai-verify-text").value = text.trim();
-}
-
-document.getElementById("btn-copy-ai-text").onclick = ()=>{
-  const textarea = document.getElementById("ai-verify-text");
-  textarea.select();
-  textarea.setSelectionRange(0, 999999);
-  if (navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(textarea.value).catch(()=> document.execCommand("copy"));
-  } else {
-    document.execCommand("copy");
-  }
-  const btn = document.getElementById("btn-copy-ai-text");
-  const original = btn.textContent;
-  btn.textContent = "Copiado!";
-  setTimeout(()=> btn.textContent = original, 1500);
-};
 
 /* ============================================================================
    VALIDAÇÃO AUTOMÁTICA DAS RESPOSTAS — FAIL-CLOSED (tudo começa inválido)
@@ -2578,16 +2503,17 @@ async function runAIValidationAndScore(room){
 
   clearError("reveal-ai-error");
   let finalInvalidMarks;
+  const invalidReasons = {};
   try{
     const aiValidityMap = await validateAnswersWithHorde(letter, playerIds, categories, answers);
-    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap);
+    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap, invalidReasons);
   }catch(e){
     console.error("Falha na validação por IA — aplicando só os filtros locais (letra, vazio, respostas evasivas):", e);
     showError("reveal-ai-error", "A IA não conseguiu validar (" + (e && e.message ? e.message : e) + "). Por isso as respostas que dependiam dela foram marcadas como inválidas.");
     // Sem a IA disponível não dá pra confirmar o pertencimento à categoria,
     // mas os filtros locais continuam valendo normalmente: letra errada,
     // resposta vazia e respostas evasivas continuam sempre inválidas.
-    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, {});
+    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, {}, invalidReasons);
   }
 
   state.invalidMarks = finalInvalidMarks;
@@ -2599,7 +2525,7 @@ async function runAIValidationAndScore(room){
     await new Promise(resolve => setTimeout(resolve, 10000));
   }
 
-  await finalizeScoresForRound(room, answers, finalInvalidMarks);
+  await finalizeScoresForRound(room, answers, finalInvalidMarks, invalidReasons);
 }
 
 /* ============================================================================
@@ -2607,21 +2533,34 @@ async function runAIValidationAndScore(room){
    decide a validade final de cada resposta — nem a IA, nem nenhuma outra
    parte do código, tem autoridade sozinha sobre esse resultado.
 ============================================================================ */
-function computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap){
+function computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap, reasonsOut){
   const invalidMarks = {};
   playerIds.forEach(pid=>{
     categories.forEach((cat, catIdx)=>{
       const raw = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
       const key = `${pid}_${catIdx}`;
 
-      if (isHardRejectedAnswer(raw)){ invalidMarks[key] = true; return; }
-      if (!answerStartsWithLetter(raw, letter)){ invalidMarks[key] = true; return; }
+      if (isHardRejectedAnswer(raw)){
+        invalidMarks[key] = true;
+        if (reasonsOut) reasonsOut[key] = raw ? "evasiva ou sem sentido" : "vazia";
+        return;
+      }
+      if (!answerStartsWithLetter(raw, letter)){
+        invalidMarks[key] = true;
+        if (reasonsOut) reasonsOut[key] = "não começa com a letra " + letter;
+        return;
+      }
 
       // passou nos filtros locais — a palavra em si existe e começa com a
       // letra certa, mas só conta ponto se a IA confirmar que pertence à
       // categoria. Se a IA não respondeu claramente "true" pra essa célula
       // (falha, item ausente, formato inesperado), o padrão é INVÁLIDA.
       invalidMarks[key] = aiValidityMap[key] !== true;
+      if (reasonsOut){
+        reasonsOut[key] = aiValidityMap[key] === true ? "IA aprovou"
+                        : aiValidityMap[key] === false ? "IA disse que não pertence à categoria"
+                        : "IA sem veredito (falha ou resposta ilegível)";
+      }
     });
   });
   return invalidMarks;
@@ -2801,7 +2740,7 @@ async function validateAnswersWithHorde(letter, playerIds, categories, answers){
     const { batchCells, verdicts } = r.value;
     batchCells.forEach((cell, i)=>{
       // só exatamente `true` conta como válida; item ausente = inválida
-      if (verdicts[i + 1] === true) validityMap[`${cell.pid}_${cell.catIdx}`] = true;
+      if (verdicts[i + 1] !== undefined) validityMap[`${cell.pid}_${cell.catIdx}`] = (verdicts[i + 1] === true);
     });
   });
 
@@ -2822,13 +2761,14 @@ async function validateAnswersWithHorde(letter, playerIds, categories, answers){
    Calcula e grava a pontuação da rodada a partir do veredito final
    (computeFinalInvalidMarks). Não reavalia nada — só soma pontos.
 ============================================================================ */
-async function finalizeScoresForRound(room, answers, invalidMarks){
+async function finalizeScoresForRound(room, answers, invalidMarks, reasons){
   const roundNum = room.currentRound;
   const categories = room.settings.categories;
   const players = room.players;
 
   const scores = {};
   Object.keys(players).forEach(pid => scores[pid] = 0);
+  const verdicts = {}; // pid -> idx -> { valid, points, why } (mostrado no placar da rodada)
 
   categories.forEach((cat, idx)=>{
     const valuesByPlayer = {};
@@ -2845,8 +2785,19 @@ async function finalizeScoresForRound(room, answers, invalidMarks){
     });
 
     Object.entries(valuesByPlayer).forEach(([pid, v])=>{
-      if (!v) return; // vazio ou inválido = 0 pontos
-      scores[pid] += counts[v] === 1 ? 10 : 5; // única = 10, repetida = 5
+      const key = `${pid}_${idx}`;
+      if (!verdicts[pid]) verdicts[pid] = {};
+      if (!v){ // vazio ou inválido = 0 pontos
+        verdicts[pid][idx] = { valid: false, points: 0, why: (reasons && reasons[key]) || "inválida" };
+        return;
+      }
+      const pts = counts[v] === 1 ? 10 : 5; // única = 10, repetida = 5
+      scores[pid] += pts;
+      verdicts[pid][idx] = {
+        valid: true,
+        points: pts,
+        why: pts === 10 ? "resposta única" : "resposta repetida"
+      };
     });
   });
 
@@ -2855,6 +2806,7 @@ async function finalizeScoresForRound(room, answers, invalidMarks){
     updates[`rounds/${roundNum}/scores/${pid}`] = pts;
     updates[`players/${pid}/score`] = (players[pid].score || 0) + pts;
   });
+  updates[`rounds/${roundNum}/verdicts`] = verdicts;
   updates["status"] = "scoreboard";
 
   await db.ref("rooms/" + state.roomId).update(updates);
@@ -2868,6 +2820,36 @@ function enterScoreboardScreen(room){
   renderScoreboard(room);
 }
 function updateScoreboardLive(room){ renderScoreboard(room); }
+
+function renderRoundResults(room){
+  const wrap = document.getElementById("round-results");
+  const round = room.rounds && room.rounds[room.currentRound];
+  if (!round || !round.verdicts){
+    wrap.innerHTML = '<p class="hint">Sem detalhes para esta rodada.</p>';
+    return;
+  }
+  const categories = room.settings.categories;
+  const answers = round.answers || {};
+  let html = "";
+  Object.entries(room.players || {}).forEach(([pid, p])=>{
+    const pv = round.verdicts[pid];
+    if (!pv) return; // entrou depois da validação
+    const roundPts = (round.scores && round.scores[pid]) || 0;
+    html += `<div class="rr-player"><div class="rr-head"><strong>${escapeHtml(p.name)}</strong><span class="points">+${roundPts}</span></div>`;
+    categories.forEach((cat, idx)=>{
+      const v = pv[idx] || {};
+      const raw = (answers[pid] && answers[pid][idx]) ? String(answers[pid][idx]).trim() : "";
+      const ok = v.valid === true;
+      html += `<div class="rr-line ${ok ? "rr-ok" : "rr-bad"}">
+        <span class="rr-mark">${ok ? "✔" : "✘"}</span>
+        <span><span class="rr-cat">${escapeHtml(cat)}</span>${raw ? escapeHtml(raw) : "<em>vazio</em>"}<span class="rr-why">${escapeHtml(v.why || "")}</span></span>
+        <span class="rr-pts">${ok ? "+" + (v.points || 0) : "0"}</span>
+      </div>`;
+    });
+    html += "</div>";
+  });
+  wrap.innerHTML = html || '<p class="hint">Sem detalhes para esta rodada.</p>';
+}
 
 function renderScoreboard(room){
   const title = document.getElementById("scoreboard-title");
@@ -2896,6 +2878,8 @@ function renderScoreboard(room){
   document.getElementById("btn-next-round").style.display = state.isHost ? "block" : "none";
   document.getElementById("btn-next-round").textContent = isLastRound ? "Ver resultado final" : "Próxima rodada";
   document.getElementById("scoreboard-wait-msg").style.display = state.isHost ? "none" : "block";
+
+  renderRoundResults(room);
 }
 
 document.getElementById("btn-next-round").onclick = async ()=>{
