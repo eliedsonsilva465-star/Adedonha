@@ -387,10 +387,32 @@
     border:none;
   }
   #chat-toggle-btn{ bottom:22px; right:22px; }
-  #dark-mode-toggle{
-    top:18px; right:18px; width:46px; height:46px; font-size:1.2rem;
+  .floating-btn svg{ width:26px; height:26px; display:block; }
+  #settings-btn{
+    top:18px; right:18px; width:46px; height:46px;
     background:var(--paper-card); color:var(--ink); border:2px solid var(--ink);
   }
+  #settings-btn svg{ width:24px; height:24px; transition:transform .35s ease; }
+  #settings-btn.open svg{ transform:rotate(60deg); }
+
+  /* Menu de configurações (engrenagem) */
+  .settings-row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    width:100%; padding:14px 4px;
+    background:none; border:none; border-radius:0;
+    border-bottom:1px dashed var(--paper-line);
+    color:var(--ink); font-size:1.05rem; text-align:left;
+  }
+  .switch{
+    width:44px; height:24px; border-radius:12px; flex-shrink:0;
+    background:var(--ink-soft); opacity:.55; position:relative; transition:background .2s, opacity .2s;
+  }
+  .switch::after{
+    content:""; position:absolute; top:3px; left:3px; width:18px; height:18px;
+    border-radius:50%; background:#fff; transition:transform .2s;
+  }
+  #dark-mode-toggle.on .switch{ background:var(--stamp-green); opacity:1; }
+  #dark-mode-toggle.on .switch::after{ transform:translateX(20px); }
   #chat-badge{
     position:absolute; top:-4px; right:-4px;
     background:var(--danger); color:#fff; font-size:.72rem; font-weight:700;
@@ -489,7 +511,7 @@
         <label for="signup-email">E-mail (opcional)</label>
         <input type="email" id="signup-email" maxlength="80" placeholder="Pra recuperar a senha depois" autocomplete="off">
         <p class="hint">Sem e-mail, se você esquecer a senha não tem como recuperar a conta.</p>
-        <p class="hint"><strong>Atenção:</strong> se preencher o e-mail, depois você vai entrar na conta usando <strong>esse e-mail</strong> (e não o nome de usuário). Se quiser entrar só com o nome de usuário, deixe o e-mail em branco.</p>
+        <p class="hint" id="signup-email-notice" style="display:none;"><strong>Atenção:</strong> se preencher o e-mail, depois você vai entrar na conta usando <strong>esse e-mail</strong> (e não o nome de usuário). Se quiser entrar só com o nome de usuário, deixe o e-mail em branco.</p>
         <button class="btn btn-primary" id="btn-signup">Criar conta</button>
         <p class="hint center">Já possui uma conta? <a href="#" id="link-goto-login">Entrar</a></p>
       </div>
@@ -522,29 +544,10 @@
         <p class="hint" style="margin-top:4px; margin-bottom:0;">Jogando sem conta, você não aparece no placar global.</p>
       </div>
 
-      <p class="hint center" style="margin-top:10px;"><a href="#" id="link-how-to-play">❓ Como jogar</a></p>
     </div>
 
     <!-- Etapa 2: nome, avatar e ações (só aparece depois do login) -->
     <div class="card" id="mp-profile-section" style="display:none;">
-      <div id="mp-account-info" style="display:none; margin-bottom:16px;">
-        <p class="hint" id="mp-account-label" style="margin-bottom:0;"></p>
-        <p class="hint" id="mp-account-stats" style="margin-top:2px;"></p>
-        <button class="btn-sm btn-ghost" id="btn-logout" style="margin-top:6px;">Sair da conta</button>
-        <button class="btn-sm btn-ghost" id="btn-show-change-password" style="margin-top:6px;">Trocar senha</button>
-      </div>
-
-      <div id="change-password-form" style="display:none; margin-bottom:16px; padding-bottom:16px; border-bottom:1px dashed var(--paper-line);">
-        <label for="change-password-current">Senha atual</label>
-        <input type="password" id="change-password-current" maxlength="64" placeholder="Sua senha atual" autocomplete="current-password">
-        <label for="change-password-new">Nova senha</label>
-        <input type="password" id="change-password-new" maxlength="64" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
-        <label for="change-password-confirm">Confirmar nova senha</label>
-        <input type="password" id="change-password-confirm" maxlength="64" placeholder="Repita a nova senha" autocomplete="new-password">
-        <button class="btn btn-primary" id="btn-do-change-password">Salvar nova senha</button>
-        <p class="error-msg" id="change-password-error"></p>
-        <p class="hint" id="change-password-info" style="display:none; color:var(--stamp-green); font-weight:700;"></p>
-      </div>
       <label for="input-name">Seu nome</label>
       <input type="text" id="input-name" maxlength="20" placeholder="Ex: Gustavo">
       <label>Escolha seu avatar</label>
@@ -720,8 +723,46 @@
 
 </div>
 
-<!-- ===================== MODO ESCURO (sempre visível) ===================== -->
-<button class="floating-btn" id="dark-mode-toggle" title="Alternar modo escuro">🌙</button>
+<!-- ===================== ENGRENAGEM (sempre visível) ===================== -->
+<button class="floating-btn" id="settings-btn" title="Configurações" aria-label="Configurações">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+</button>
+
+<!-- ===================== PAINEL DE CONFIGURAÇÕES ===================== -->
+<div class="chat-panel" id="settings-panel">
+  <div class="chat-header">
+    <span>Configurações</span>
+    <button id="settings-close-btn">✕</button>
+  </div>
+  <div class="chat-messages">
+    <div id="mp-account-info" style="display:none; padding-bottom:6px;">
+      <p class="hint" id="mp-account-label" style="margin:0 0 2px;"></p>
+      <p class="hint" id="mp-account-stats" style="margin:0 0 10px;"></p>
+      <button class="btn-sm btn-ghost" id="btn-show-change-password">Trocar senha</button>
+      <button class="btn-sm btn-ghost" id="btn-logout">Sair da conta</button>
+
+      <div id="change-password-form" style="display:none; margin-top:16px;">
+        <label for="change-password-current">Senha atual</label>
+        <input type="password" id="change-password-current" maxlength="64" placeholder="Sua senha atual" autocomplete="current-password">
+        <label for="change-password-new">Nova senha</label>
+        <input type="password" id="change-password-new" maxlength="64" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+        <label for="change-password-confirm">Confirmar nova senha</label>
+        <input type="password" id="change-password-confirm" maxlength="64" placeholder="Repita a nova senha" autocomplete="new-password">
+        <button class="btn btn-primary" id="btn-do-change-password">Salvar nova senha</button>
+        <p class="error-msg" id="change-password-error"></p>
+        <p class="hint" id="change-password-info" style="display:none; color:var(--stamp-green); font-weight:700;"></p>
+      </div>
+    </div>
+
+    <button class="settings-row" id="dark-mode-toggle" aria-pressed="false">
+      <span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:10px; vertical-align:-4px;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>Modo escuro</span>
+      <span class="switch"></span>
+    </button>
+    <button class="settings-row" id="settings-how-to-play">
+      <span>Como jogar</span>
+    </button>
+  </div>
+</div>
 
 <!-- ===================== TUTORIAL "COMO JOGAR" ===================== -->
 <div class="chat-panel" id="howtoplay-panel">
@@ -739,8 +780,8 @@
 </div>
 
 <!-- ===================== CHAT (visível só quando dentro de uma sala) ===================== -->
-<button class="floating-btn" id="chat-toggle-btn" title="Chat da sala" style="display:none;">
-  💬
+<button class="floating-btn" id="chat-toggle-btn" title="Chat da sala" style="display:none;" aria-label="Chat da sala">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
   <span id="chat-badge"></span>
 </button>
 <div class="chat-panel" id="chat-panel">
@@ -903,7 +944,9 @@ initFirebase();
 ============================================================================ */
 function applyDarkMode(enabled){
   document.documentElement.classList.toggle("dark", enabled);
-  document.getElementById("dark-mode-toggle").textContent = enabled ? "☀️" : "🌙";
+  const darkBtn = document.getElementById("dark-mode-toggle");
+  darkBtn.classList.toggle("on", enabled);
+  darkBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
   localStorage.setItem("adedonha_dark_mode", enabled ? "1" : "0");
 }
 document.getElementById("dark-mode-toggle").onclick = ()=>{
@@ -1304,13 +1347,53 @@ document.getElementById("btn-do-change-password").onclick = async ()=>{
 /* ============================================================================
    TUTORIAL "COMO JOGAR"
 ============================================================================ */
-document.getElementById("link-how-to-play").onclick = (e)=>{
-  e.preventDefault();
+document.getElementById("settings-how-to-play").onclick = ()=>{
+  closeSettingsPanel();
   document.getElementById("howtoplay-panel").classList.add("open");
 };
 document.getElementById("howtoplay-close-btn").onclick = ()=>{
   document.getElementById("howtoplay-panel").classList.remove("open");
 };
+
+
+/* ============================================================================
+   ENGRENAGEM — painel de configurações
+   Conta / trocar senha só aparecem na tela inicial (fora de uma sala).
+============================================================================ */
+function refreshSettingsAccount(){
+  const info = document.getElementById("mp-account-info");
+  info.style.display = (state.authUser && !state.roomId) ? "block" : "none";
+}
+function closeSettingsPanel(){
+  document.getElementById("settings-panel").classList.remove("open");
+  document.getElementById("settings-btn").classList.remove("open");
+}
+document.getElementById("settings-btn").onclick = ()=>{
+  const panel = document.getElementById("settings-panel");
+  const willOpen = !panel.classList.contains("open");
+  if (willOpen){
+    document.getElementById("chat-panel").classList.remove("open");
+    document.getElementById("howtoplay-panel").classList.remove("open");
+    refreshSettingsAccount();
+  }
+  panel.classList.toggle("open", willOpen);
+  document.getElementById("settings-btn").classList.toggle("open", willOpen);
+};
+document.getElementById("settings-close-btn").onclick = closeSettingsPanel;
+
+/* ============================================================================
+   AVISO DO E-MAIL (cadastro) — só aparece nos 3 primeiros minutos de
+   00h, 06h, 12h e 18h (horário do aparelho). Fora disso fica escondido.
+============================================================================ */
+function updateEmailNoticeVisibility(){
+  const el = document.getElementById("signup-email-notice");
+  if (!el) return;
+  const now = new Date();
+  const show = (now.getHours() % 6 === 0) && now.getMinutes() < 3;
+  el.style.display = show ? "" : "none";
+}
+updateEmailNoticeVisibility();
+setInterval(updateEmailNoticeVisibility, 15000);
 
 function updateLoginUI(user){
   const loginSection = document.getElementById("mp-login-section");
@@ -1320,6 +1403,7 @@ function updateLoginUI(user){
   if (!user){
     loginSection.style.display = "block";
     profileSection.style.display = "none";
+    accountInfo.style.display = "none";
     const nameInput = document.getElementById("input-name");
     nameInput.readOnly = false;
     nameInput.value = "";
