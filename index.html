@@ -485,7 +485,7 @@
 
   <h1 class="brand">Adedonha</h1>
   <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
-  <span class="version-tag">v2.8.1</span>
+  <span class="version-tag">v2.9.0</span>
 
   <div id="config-warning" class="config-warning" style="display:none;"></div>
 
@@ -832,66 +832,19 @@ const firebaseConfig = {
 };
 
 /* ============================================================================
-   REGRAS DE SEGURANÇA — FIREBASE REALTIME DATABASE (com Authentication)
+   REGRAS DE SEGURANÇA — FIREBASE REALTIME DATABASE (v2.9.0)
    ----------------------------------------------------------------------------
-   Cole isto em Console do Firebase > Realtime Database > Regras, substituindo
-   o que estava lá. O nó raiz da sala tem leitura/escrita liberada para
-   qualquer usuário autenticado (necessário porque criar a sala escreve tudo
-   de uma vez) — mas a pontuação continua protegida de verdade por uma regra
-   ".validate", sempre aplicada independente de qualquer permissão mais ampla
-   dada lá em cima:
-    - só o HOST pode alterar o campo "score" de qualquer jogador,
-    - só o HOST pode escrever em "rounds/{n}/scores".
-   O nó "users/{uid}" guarda as estatísticas pessoais — qualquer autenticado
-   pode LER (é o que alimenta o placar), mas só o dono da conta pode escrever
-   nos próprios dados. O nó "leaderboard/{uid}" é a versão pública/resumida
-   dessas estatísticas, usada na tela inicial — leitura é aberta pra qualquer
-   um (nem precisa estar logado pra ver o placar), escrita só pelo dono.
-
-{
-  "rules": {
-    "rooms": {
-      "$roomId": {
-        ".read": "auth != null",
-        ".write": "auth != null",
-        "players": {
-          "$playerId": {
-            ".validate": "!newData.exists() || !data.exists() || newData.child('score').val() === data.child('score').val() || root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
-          }
-        },
-        "rounds": {
-          "$roundNum": {
-            "scores": {
-              ".validate": "auth != null && root.child('rooms/' + $roomId + '/hostId').val() === auth.uid"
-            }
-          }
-        }
-      }
-    },
-    "users": {
-      "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && $uid === auth.uid"
-      }
-    },
-    "leaderboard": {
-      ".read": true,
-      ".indexOn": ["totalScore"],
-      "$uid": {
-        ".write": "auth != null && $uid === auth.uid"
-      }
-    }
-  }
-}
-
-   Por que "players/$playerId" tem uma regra a mais (.validate): a pontuação
-   (score) só pode mudar se quem está escrevendo for o host da sala — mesmo
-   que o próprio jogador esteja atualizando outro campo do seu registro (tipo
-   "ready" ou "avatar") ao mesmo tempo, o Firebase rejeita a escrita inteira
-   se o score vier diferente do valor salvo e quem escreveu não for o host.
-
-   Se depois de colar isso algum botão do jogo voltar a dar PERMISSION_DENIED,
-   me mande a mensagem de erro exata que eu ajusto a regra correspondente.
+   As regras completas ficam no arquivo "regras-firebase.json" (cole em Console
+   do Firebase > Realtime Database > Regras). Resumo do que elas garantem:
+    - ninguém (nem o próprio jogador, nem o host) grava pontuação acima de zero:
+      os pontos reais, as estatísticas e o placar global só são gravados pelo
+      Worker (conta de serviço), a partir das respostas que estão no banco;
+    - o status da sala só avança pelos caminhos válidos do jogo, e a passagem
+      "reveal -> scoreboard" só acontece pelo Worker;
+    - cada jogador só escreve as próprias respostas (e só enquanto a rodada está
+      em andamento), a própria presença e as próprias mensagens;
+    - só o host muda configurações, inicia rodadas, expulsa e fecha a sala;
+    - cada usuário só lê os próprios dados em users/{uid}.
 ============================================================================ */
 
 const CATEGORY_POOL = ["Nome","Animal","Cor","Fruta","Objeto","País","Profissão","Comida","Filme/Série","Marca"];
@@ -899,12 +852,9 @@ const LETTERS = "ABCDEFGHIJLMNOPQRSTUV".split(""); // sem K,W,X,Y,Z (mais raras 
 const TEMPO_OFFLINE_SEGUNDOS = 15; /*TEMPO OFFLINE AQUI*/ // segundos desconectado antes de ser removido automaticamente da sala
 const CHAT_SLOW_MODE_MS = 5000; // intervalo mínimo entre mensagens de um mesmo jogador no chat
 const SALA_TEMPO_MAXIMO_MINUTOS = 30; /*TEMPO MAXIMO DA SALA*/ // minutos até a sala fechar e ser apagada automaticamente
-const HORDE_API_KEY = "ihHzsQUqxjDg4935grlbbw";
-const HORDE_BASE_URL = "https://aihorde.net/api/v2";
-const HORDE_CLIENT_AGENT = "AdedonhaOnline:2.8.1:anonymous";
-const HORDE_TIMEOUT_MS = 75000;        // tempo máximo esperando a fila da Horda por lote
-const HORDE_POLL_INTERVAL_MS = 2500;   // de quanto em quanto tempo consulta o status
-const HORDE_CELLS_PER_BATCH = 15;      // quantas respostas vão em cada pedido à IA
+// Endereço do servidor gratuito (Cloudflare Worker) que valida as respostas com a IA e
+// grava as pontuações. A chave da AI Horde NÃO fica mais neste arquivo: ela é um segredo do Worker.
+const WORKER_URL = "https://adedonha-api.eliedsonsilva465.workers.dev";
 const AVATAR_POOL = ["🦊","🐱","🐶","🐼","🦁","🐸","🐧","🦄","🐵","🐯",
   "😎","🥶","😈","🥷","👑","🐺","🐉","🦅","🦂","🦈",
   "👽","🤖","💀","👻","👾","🗿","💎","🔥","⚡","🎭",
@@ -1066,13 +1016,18 @@ function validateName(){
 ============================================================================ */
 function avatarHtml(avatar, context){
   // context: "chat" (mensagens) ou "list" (lobby/placar/final)
-  if (avatar && avatar.startsWith("photo:")){
+  if (typeof avatar !== "string") avatar = "";
+  if (avatar.startsWith("photo:")){
     const url = avatar.slice(6);
-    const cls = context === "chat" ? "avatar-inline-img-chat" : "avatar-inline-img";
-    return `<img src="${url}" class="${cls}" referrerpolicy="no-referrer" alt="">`;
+    // só aceita endereço https simples (sem aspas, espaços ou sinais que permitiriam injetar HTML)
+    if (/^https:\/\/[^\s"'<>&]{1,280}$/.test(url)){
+      const clsImg = context === "chat" ? "avatar-inline-img-chat" : "avatar-inline-img";
+      return `<img src="${url}" class="${clsImg}" referrerpolicy="no-referrer" alt="">`;
+    }
+    avatar = "";
   }
   const cls = context === "chat" ? "chat-avatar" : "player-avatar";
-  return `<span class="${cls}">${avatar || "🙂"}</span>`;
+  return `<span class="${cls}">${escapeHtml(avatar) || "🙂"}</span>`;
 }
 
 /* ============================================================================
@@ -1497,52 +1452,56 @@ async function loadPlayerStats(uid){
     const stats = snap.val();
     const label = document.getElementById("mp-account-stats");
     if (stats){
-      label.textContent = `Partidas: ${stats.gamesPlayed || 0} · Vitórias: ${stats.wins || 0}`;
+      label.textContent = `Partidas: ${stats.gamesPlayed || 0} · Vitórias: ${stats.wins || 0} · Pontos: ${stats.totalScore || 0}`;
     } else {
-      label.textContent = "Partidas: 0 · Vitórias: 0";
+      label.textContent = "Partidas: 0 · Vitórias: 0 · Pontos: 0";
     }
   }catch(e){ /* sem permissão ainda configurada ou offline — ignora silenciosamente */ }
 }
 
-async function recordPlayerStats(room){
+let statsRecordPromise = null;
+function recordPlayerStats(room){
+  statsRecordPromise = recordPlayerStatsNow(room);
+  return statsRecordPromise;
+}
+
+// Depois da partida, espera o registro terminar (até 8 s) e só então atualiza as estatísticas
+// da conta e o placar global na tela inicial — antes eles ficavam desatualizados até recarregar a página.
+async function refreshStatsAfterGame(){
+  try{
+    if (statsRecordPromise) await Promise.race([statsRecordPromise, waitMs(8000)]);
+  }catch(e){ /* tudo bem */ }
+  statsRecordPromise = null;
+  if (state.authUser && !state.authUser.isAnonymous) loadPlayerStats(state.authUser.uid);
+  loadGlobalLeaderboard();
+}
+
+async function recordPlayerStatsNow(room){
   if (!state.authUser) return;
   const uid = state.authUser.uid;
   const me = room.players[uid];
   if (!me) return;
-
-  const ranked = Object.entries(room.players).sort((a,b)=> (b[1].score||0) - (a[1].score||0));
-  const isWinner = ranked.length > 0 && ranked[0][0] === uid;
-  let updatedStats = null;
+  const roomId = state.roomId;
 
   try{
-    const result = await db.ref(`users/${uid}/stats`).transaction(current=>{
-      const cur = current || { gamesPlayed: 0, wins: 0, totalScore: 0 };
-      cur.gamesPlayed = (cur.gamesPlayed || 0) + 1;
-      cur.wins = (cur.wins || 0) + (isWinner ? 1 : 0);
-      cur.totalScore = (cur.totalScore || 0) + (me.score || 0);
-      return cur;
-    });
-    updatedStats = result.snapshot.val();
+    // Estatísticas pessoais e placar global: quem grava é o servidor (Worker), usando a
+    // pontuação oficial da sala. O navegador não consegue mais escrever esses números.
+    for (let attempt = 0; attempt < 3; attempt++){
+      try{ await callWorker("/game/record", { roomId }); break; }
+      catch(e){
+        console.warn("Não foi possível registrar a partida (tentativa " + (attempt + 1) + "):", e && e.message ? e.message : e);
+        if (e && (e.code === "wrong_state" || e.code === "forbidden" || e.code === "not_found")) break;
+        await waitMs(2500);
+      }
+    }
 
+    // o perfil (nome, avatar, última partida) continua sendo gravado pelo próprio jogador
     await db.ref(`users/${uid}/profile`).update({
       name: state.playerName,
       avatar: state.playerAvatar,
       isAnonymous: state.authUser.isAnonymous,
       lastPlayedAt: firebase.database.ServerValue.TIMESTAMP
     });
-
-    // o placar global (visível na tela inicial pra todo mundo) só recebe
-    // contas próprias (usuário+senha) — sessões anônimas não têm identidade
-    // estável entre dispositivos, então não faz sentido rankear
-    if (!state.authUser.isAnonymous && updatedStats){
-      await db.ref(`leaderboard/${uid}`).set({
-        name: state.playerName,
-        avatar: state.playerAvatar,
-        gamesPlayed: updatedStats.gamesPlayed,
-        wins: updatedStats.wins,
-        totalScore: updatedStats.totalScore
-      });
-    }
   }catch(e){ /* estatísticas são um extra — não deve travar o fim de jogo se falhar */ }
 }
 
@@ -2552,7 +2511,7 @@ function enterGameScreen(room){
     div.className = "cat-input";
     div.innerHTML = `
       <label>${escapeHtml(cat)}</label>
-      <input type="text" data-cat-idx="${idx}" placeholder="${room.currentLetter}...">
+      <input type="text" data-cat-idx="${idx}" maxlength="60" placeholder="${room.currentLetter}...">
     `;
     wrap.appendChild(div);
   });
@@ -2757,47 +2716,39 @@ function answerStartsWithLetter(raw, letter){
 async function runAIValidationAndScore(room){
   const statusEl = document.getElementById("reveal-status-msg");
   const roundNum = room.currentRound;
-  const categories = room.settings.categories;
-  const playerIds = Object.keys(room.players || {});
-  const letter = room.currentLetter;
-
-  const answersSnap = await db.ref(`rooms/${state.roomId}/rounds/${roundNum}/answers`).get();
-  const answers = answersSnap.val() || {};
+  const roomId = state.roomId;
+  const stillHere = ()=> state.roomId === roomId && state.currentRoomData &&
+    state.currentRoomData.status === "reveal" && state.currentRoomData.currentRound === roundNum;
 
   statusEl.textContent = "A IA está validando as respostas...";
-
   clearError("reveal-ai-error");
-  let finalInvalidMarks;
-  const invalidReasons = {};
-  try{
-    const aiValidityMap = await validateAnswersWithHorde(letter, playerIds, categories, answers);
-    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap, invalidReasons);
-  }catch(e){
-    console.error("Falha na validação por IA — aplicando só os filtros locais (letra, vazio, respostas evasivas):", e);
-    showError("reveal-ai-error", "A IA não conseguiu validar (" + (e && e.message ? e.message : e) + "). Por isso as respostas que dependiam dela foram marcadas como inválidas.");
-    // Sem a IA disponível não dá pra confirmar o pertencimento à categoria,
-    // mas os filtros locais continuam valendo normalmente: letra errada,
-    // resposta vazia e respostas evasivas continuam sempre inválidas.
-    finalInvalidMarks = computeFinalInvalidMarks(letter, playerIds, categories, answers, {}, invalidReasons);
-  }
 
-  state.invalidMarks = finalInvalidMarks;
+  // O Worker lê as respostas direto do Firebase, valida (filtros locais + IA) e devolve o resultado.
+  let result = null;
+  try{
+    result = await callWorkerWithRetry("/round/validate", { roomId }, stillHere);
+  }catch(e){
+    if (!stillHere()) return;
+    showError("reveal-ai-error", "Não foi possível validar as respostas agora (" + (e && e.message ? e.message : e) +
+      "). Verifique a internet e, se continuar, saia e entre de novo na sala.");
+    return;
+  }
+  if (!result || !stillHere()) return;
+
+  state.invalidMarks = result.invalidMarks || {};
   renderRevealTable(room);
+  if (result.warning) showError("reveal-ai-error", result.warning);
   statusEl.textContent = "Calculando pontuação...";
 
   // se a IA falhou, segura a tela uns segundos pra dar tempo de ler o erro
-  if (document.getElementById("reveal-ai-error").classList.contains("show")){
-    await new Promise(resolve => setTimeout(resolve, 10000));
+  if (result.warning){
+    await waitMs(10000);
   }
+  if (!stillHere()) return;
 
-  await finalizeScoresForRound(room, answers, finalInvalidMarks, invalidReasons);
+  await finalizeScoresForRound(room);
 }
 
-/* ============================================================================
-   Combina os filtros locais com o veredito da IA. Essa é a ÚNICA função que
-   decide a validade final de cada resposta — nem a IA, nem nenhuma outra
-   parte do código, tem autoridade sozinha sobre esse resultado.
-============================================================================ */
 function computeFinalInvalidMarks(letter, playerIds, categories, answers, aiValidityMap, reasonsOut){
   const invalidMarks = {};
   playerIds.forEach(pid=>{
@@ -2837,244 +2788,70 @@ function computeFinalInvalidMarks(letter, playerIds, categories, answers, aiVali
    já foram descartadas antes, sem gastar chamada de IA com isso). A IA
    avalia exclusivamente se a resposta pertence de fato à categoria.
 ============================================================================ */
-async function hordeFetchJson(path, options){
-  const opts = options || {};
-  opts.headers = Object.assign({
-    "Content-Type": "application/json",
-    "apikey": HORDE_API_KEY,
-    "Client-Agent": HORDE_CLIENT_AGENT
-  }, opts.headers || {});
-  const res = await fetch(HORDE_BASE_URL + path, opts);
+/* ============================================================================
+   Conversa com o Worker (servidor gratuito no Cloudflare). Toda chamada leva o
+   "crachá" de login do Firebase do jogador; o Worker confere se é válido e se
+   a pessoa tem permissão (ex.: só o host fecha a rodada).
+============================================================================ */
+function waitMs(ms){ return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function callWorker(path, body){
+  const user = auth && auth.currentUser;
+  if (!user) throw new Error("Você não está logado.");
+  const idToken = await user.getIdToken();
+  const res = await fetch(WORKER_URL + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+    body: JSON.stringify(body)
+  });
   let data = null;
   try{ data = await res.json(); }catch(e){}
   if (!res.ok){
-    const msg = (data && data.message) ? data.message : "";
-    throw new Error("Horda IA respondeu com erro HTTP " + res.status + (msg ? " (" + msg + ")" : ""));
+    const err = new Error((data && data.error) ? data.error : ("Erro " + res.status));
+    err.status = res.status;
+    err.code = data && data.code;
+    throw err;
   }
   return data;
 }
 
-// Escolhe até 3 modelos de texto disponíveis agora na Horda (prefere modelos
-// maiores, de 7B pra cima, e os com menor tempo de espera). Se a lista falhar,
-// devolve [] e o pedido vai sem filtro de modelo (qualquer worker aceita).
-async function pickHordeModels(){
-  try{
-    const list = await hordeFetchJson("/status/models?type=text", { method: "GET" });
-    if (!Array.isArray(list)) return [];
-    let models = list.filter(m => m && m.name && m.count > 0);
-    const sizeOf = m => {
-      const match = String(m.name).match(/(\d+(?:\.\d+)?)\s*[bB]\b/);
-      return match ? parseFloat(match[1]) : 0;
-    };
-    const big = models.filter(m => sizeOf(m) >= 7);
-    if (big.length > 0) models = big;
-    models.sort((a, b) => (a.eta || 0) - (b.eta || 0));
-    return models.slice(0, 3).map(m => m.name);
-  }catch(e){
-    console.warn("Não consegui listar modelos da Horda — vai sem filtro de modelo:", e);
-    return [];
-  }
-}
-
-function buildHordePrompt(items){
-  let p = `### Instruction:\n`;
-  p += `Você é um juiz RIGOROSO de uma partida de Stop/Adedonha. Para CADA item da lista, decida se a resposta `;
-  p += `realmente identifica, de forma clara, um elemento que pertence à categoria informada.\n\n`;
-  p += `Regras:\n`;
-  p += `1. Palavra real não vale pra qualquer categoria. Exemplos INVÁLIDOS: "Mesa" não é Animal; "Macaco" não é Objeto; "Azul" não é Fruta.\n`;
-  p += `2. Respostas evasivas ou sem sentido ("não sei", "sei lá", "qualquer coisa", "???", letras aleatórias) são sempre INVÁLIDAS.\n`;
-  p += `3. Avalie a resposta inteira, exatamente como foi escrita.\n`;
-  p += `4. Na dúvida genuína, marque como INVÁLIDA (valida = false).\n`;
-  p += `5. NÃO avalie a letra inicial, isso já foi conferido. Avalie só o pertencimento à categoria.\n\n`;
-  p += `Responda SOMENTE com um array JSON, um objeto por item, na mesma ordem, neste formato:\n`;
-  p += `[{"index": 1, "valida": true}, {"index": 2, "valida": false}]\n`;
-  p += `"valida" deve ser exatamente true ou false.\n\n`;
-  p += `### Input:\n${JSON.stringify(items)}\n\n`;
-  p += `### Response:\n[`;
-  return p;
-}
-
-// Extrai {index -> boolean} do texto devolvido. Tenta JSON completo; se o
-// modelo cortou ou enrolou, recupera item por item com regex.
-function parseHordeVerdicts(rawText){
-  const text = "[" + String(rawText || "");
-  const out = {};
-  try{
-    const match = text.match(/\[[\s\S]*\]/);
-    if (match){
-      const arr = JSON.parse(match[0]);
-      if (Array.isArray(arr)){
-        arr.forEach(it => {
-          if (it && it.index != null) out[Number(it.index)] = (it.valida === true);
-        });
-      }
-    }
-  }catch(e){ /* cai pro regex abaixo */ }
-  if (Object.keys(out).length === 0){
-    const re = /"index"\s*:\s*(\d+)[^{}]*?"valida"\s*:\s*(true|false)/g;
-    let m;
-    while ((m = re.exec(text)) !== null){
-      out[Number(m[1])] = (m[2] === "true");
-    }
-  }
-  return out;
-}
-
-async function runHordeBatch(items, models){
-  const body = {
-    prompt: buildHordePrompt(items),
-    params: {
-      n: 1,
-      max_context_length: 2048,
-      max_length: Math.min(512, 40 + items.length * 18),
-      temperature: 0.1,
-      top_p: 0.9,
-      rep_pen: 1.0,
-      stop_sequence: ["###"]
-    }
-  };
-  if (models.length > 0) body.models = models;
-
-  const created = await hordeFetchJson("/generate/text/async", {
-    method: "POST",
-    body: JSON.stringify(body)
-  });
-  if (!created || !created.id) throw new Error("Horda IA não devolveu o id do pedido.");
-
-  const startedAt = Date.now();
-  while (true){
-    if (Date.now() - startedAt > HORDE_TIMEOUT_MS){
-      try{ await hordeFetchJson("/generate/text/status/" + created.id, { method: "DELETE" }); }catch(e){}
-      throw new Error("Horda IA demorou demais (fila cheia).");
-    }
-    await new Promise(r => setTimeout(r, HORDE_POLL_INTERVAL_MS));
-    const st = await hordeFetchJson("/generate/text/status/" + created.id, { method: "GET" });
-    if (st && st.faulted) throw new Error("Horda IA falhou ao gerar a resposta.");
-    if (st && st.done){
-      const gen = st.generations && st.generations[0];
-      if (!gen || !gen.text) throw new Error("Horda IA terminou sem texto.");
-      return parseHordeVerdicts(gen.text);
-    }
-  }
-}
-
-async function validateAnswersWithHorde(letter, playerIds, categories, answers){
-  const cells = [];
-  playerIds.forEach(pid=>{
-    categories.forEach((cat, catIdx)=>{
-      const raw = (answers[pid] && answers[pid][catIdx]) ? answers[pid][catIdx].trim() : "";
-      if (isHardRejectedAnswer(raw)) return;
-      if (!answerStartsWithLetter(raw, letter)) return;
-      cells.push({ pid, catIdx, categoria: categories[catIdx], resposta: raw });
-    });
-  });
-
-  if (cells.length === 0) return {}; // nada passou nos filtros locais — nem precisa perguntar pra IA
-
-  const models = await pickHordeModels();
-
-  // divide em lotes pequenos (modelos pequenos erram menos e a resposta cabe no limite)
-  const batches = [];
-  for (let i = 0; i < cells.length; i += HORDE_CELLS_PER_BATCH){
-    batches.push(cells.slice(i, i + HORDE_CELLS_PER_BATCH));
-  }
-
-  const results = await Promise.allSettled(batches.map(async (batchCells)=>{
-    const items = batchCells.map((c, i)=> ({ index: i + 1, categoria: c.categoria, resposta: c.resposta }));
-    let verdicts;
+// Repete em caso de falha de internet ou de "etapa em andamento", por até ~4 minutos.
+// Para sozinho se a rodada já mudou (shouldContinue() == false) ou se o erro não adianta repetir.
+async function callWorkerWithRetry(path, body, shouldContinue){
+  const deadline = Date.now() + 240000;
+  let lastErr = null;
+  while (Date.now() < deadline){
+    if (!shouldContinue()) return null;
     try{
-      verdicts = await runHordeBatch(items, models);
+      return await callWorker(path, body);
     }catch(e){
-      // uma segunda tentativa só se foi problema de formato/texto, não de fila
-      if (String(e && e.message).includes("demorou demais")) throw e;
-      verdicts = await runHordeBatch(items, models);
+      lastErr = e;
+      if (e && (e.code === "wrong_state" || e.code === "forbidden" || e.code === "not_found" ||
+                e.code === "bad_request" || e.code === "unauthorized")) throw e;
+      await waitMs(e && e.code === "busy" ? 4000 : 3000);
     }
-    if (Object.keys(verdicts).length === 0) throw new Error("Resposta da IA veio num formato que não deu pra ler.");
-    return { batchCells, verdicts };
-  }));
-
-  const validityMap = {};
-  let failed = 0;
-  let firstError = null;
-  results.forEach(r=>{
-    if (r.status !== "fulfilled"){
-      failed++;
-      if (!firstError) firstError = r.reason;
-      return;
-    }
-    const { batchCells, verdicts } = r.value;
-    batchCells.forEach((cell, i)=>{
-      // só exatamente `true` conta como válida; item ausente = inválida
-      if (verdicts[i + 1] !== undefined) validityMap[`${cell.pid}_${cell.catIdx}`] = (verdicts[i + 1] === true);
-    });
-  });
-
-  if (failed === batches.length){
-    throw firstError || new Error("Horda IA não respondeu.");
   }
-  if (failed > 0){
-    console.warn("Alguns lotes da Horda IA falharam:", firstError);
-    showError("reveal-ai-error", "A IA não conseguiu validar parte das respostas (" +
-      (firstError && firstError.message ? firstError.message : firstError) +
-      "). As respostas dessa parte foram marcadas como inválidas.");
-  }
-
-  return validityMap;
+  throw lastErr || new Error("Tempo esgotado.");
 }
 
 /* ============================================================================
-   Calcula e grava a pontuação da rodada a partir do veredito final
-   (computeFinalInvalidMarks). Não reavalia nada — só soma pontos.
+   Pede ao Worker para calcular e gravar a pontuação da rodada. O navegador NÃO
+   grava mais pontos: o Worker soma a partir do veredito que ele mesmo guardou.
 ============================================================================ */
-async function finalizeScoresForRound(room, answers, invalidMarks, reasons){
+async function finalizeScoresForRound(room){
   const roundNum = room.currentRound;
-  const categories = room.settings.categories;
-  const players = room.players;
-
-  const scores = {};
-  Object.keys(players).forEach(pid => scores[pid] = 0);
-  const verdicts = {}; // pid -> idx -> { valid, points, why } (mostrado no placar da rodada)
-
-  categories.forEach((cat, idx)=>{
-    const valuesByPlayer = {};
-    Object.keys(players).forEach(pid=>{
-      const key = `${pid}_${idx}`;
-      const raw = (answers[pid] && answers[pid][idx]) ? answers[pid][idx].trim() : "";
-      const isValid = raw && !invalidMarks[key];
-      valuesByPlayer[pid] = isValid ? normalizeForMatch(raw) : null;
-    });
-
-    const counts = {};
-    Object.values(valuesByPlayer).forEach(v=>{
-      if (v) counts[v] = (counts[v]||0)+1;
-    });
-
-    Object.entries(valuesByPlayer).forEach(([pid, v])=>{
-      const key = `${pid}_${idx}`;
-      if (!verdicts[pid]) verdicts[pid] = {};
-      if (!v){ // vazio ou inválido = 0 pontos
-        verdicts[pid][idx] = { valid: false, points: 0, why: (reasons && reasons[key]) || "inválida" };
-        return;
-      }
-      const pts = counts[v] === 1 ? 10 : 5; // única = 10, repetida = 5
-      scores[pid] += pts;
-      verdicts[pid][idx] = {
-        valid: true,
-        points: pts,
-        why: pts === 10 ? "resposta única" : "resposta repetida"
-      };
-    });
-  });
-
-  const updates = {};
-  Object.entries(scores).forEach(([pid, pts])=>{
-    updates[`rounds/${roundNum}/scores/${pid}`] = pts;
-    updates[`players/${pid}/score`] = (players[pid].score || 0) + pts;
-  });
-  updates[`rounds/${roundNum}/verdicts`] = verdicts;
-  updates["status"] = "scoreboard";
-
-  await db.ref("rooms/" + state.roomId).update(updates);
+  const roomId = state.roomId;
+  const stillHere = ()=> state.roomId === roomId && state.currentRoomData &&
+    state.currentRoomData.status === "reveal" && state.currentRoomData.currentRound === roundNum;
+  try{
+    await callWorkerWithRetry("/round/commit", { roomId }, stillHere);
+  }catch(e){
+    if (e && e.code === "wrong_state") return;   // já foi pontuada
+    if (stillHere()){
+      showError("reveal-ai-error", "Não foi possível gravar a pontuação agora (" + (e && e.message ? e.message : e) +
+        "). Verifique a internet e, se continuar, saia e entre de novo na sala.");
+    }
+  }
 }
 
 /* ============================================================================
@@ -3234,7 +3011,7 @@ function goHome(){
   setChatSendingEnabled(true);
 
   showScreen("screen-home");
-  loadGlobalLeaderboard();
+  refreshStatsAfterGame();
 }
 function escapeHtml(str){
   const div = document.createElement("div");
