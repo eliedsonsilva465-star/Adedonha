@@ -115,7 +115,7 @@
     margin-bottom:7px;
   }
 
-  input[type=text], input[type=password], input[type=number], select{
+  input[type=text], input[type=password], input[type=email], input[type=number], select{
     width:100%;
     font-family:inherit;
     font-size:1.15rem;
@@ -576,7 +576,7 @@
 
   <h1 class="brand">Adedonha</h1>
   <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
-  <span class="version-tag">v2.8.3</span>
+  <span class="version-tag">v2.8.4</span>
 
   <div id="config-warning" class="config-warning" style="display:none;"></div>
 
@@ -585,11 +585,21 @@
 
     <!-- Etapa 1: login (conta própria usuário/senha, ou sem login) -->
     <div class="card" id="mp-login-section">
-      <div class="row" style="margin-bottom:18px;">
-        <button class="btn btn-primary" id="tab-signup">Criar conta</button>
+      <!-- Jogar sem login fica em cima: é o caminho mais rápido -->
+      <div id="anon-block">
+        <button class="btn btn-primary" id="btn-anon-login">Jogar sem login</button>
+        <p class="hint" style="margin-top:4px; margin-bottom:0;">Jogando sem conta, você não aparece no placar global.</p>
+      </div>
+
+      <p class="hint center" style="margin:18px 0 14px;">— ou —</p>
+
+      <!-- Criar conta / Entrar: os campos só aparecem depois que a pessoa toca num dos botões -->
+      <div class="row" style="margin-bottom:0;">
+        <button class="btn btn-ghost" id="tab-signup">Criar conta</button>
         <button class="btn btn-ghost" id="tab-login">Entrar</button>
       </div>
 
+      <div id="auth-forms" style="display:none; margin-top:18px;">
       <!-- Criar conta -->
       <div id="signup-form">
         <label for="signup-username">Nome de usuário</label>
@@ -627,13 +637,10 @@
         <p class="hint center"><a href="#" id="link-goto-login-from-forgot">‹ voltar para Entrar</a></p>
       </div>
 
+      </div>
+
       <p class="error-msg" id="login-error"></p>
       <p class="hint" id="login-info" style="display:none; color:var(--stamp-green); font-weight:700;"></p>
-
-      <div style="border-top:1px dashed var(--paper-line); margin:18px 0; padding-top:16px;">
-        <button class="btn btn-ghost" id="btn-anon-login">Jogar sem login</button>
-        <p class="hint" style="margin-top:4px; margin-bottom:0;">Jogando sem conta, você não aparece no placar global.</p>
-      </div>
 
     </div>
 
@@ -1432,18 +1439,22 @@ async function signInAsGuest(){
   }
 }
 
-// alterna entre "Criar conta", "Entrar" e "Esqueci minha senha"
+// alterna entre "Criar conta", "Entrar" e "Esqueci minha senha".
+// tab === "" fecha os campos (tela limpa, só os botões).
+let currentAuthTab = "";
 function showAuthTab(tab){
+  currentAuthTab = tab || "";
+  document.getElementById("auth-forms").style.display = tab ? "block" : "none";
   document.getElementById("signup-form").style.display = tab === "signup" ? "block" : "none";
   document.getElementById("login-form").style.display = tab === "login" ? "block" : "none";
   document.getElementById("forgot-form").style.display = tab === "forgot" ? "block" : "none";
   document.getElementById("tab-signup").className = "btn " + (tab === "signup" ? "btn-primary" : "btn-ghost");
-  document.getElementById("tab-login").className = "btn " + (tab === "signup" ? "btn-ghost" : "btn-primary");
+  document.getElementById("tab-login").className = "btn " + ((tab === "login" || tab === "forgot") ? "btn-primary" : "btn-ghost");
   clearError("login-error");
   document.getElementById("login-info").style.display = "none";
 }
-document.getElementById("tab-signup").onclick = ()=> showAuthTab("signup");
-document.getElementById("tab-login").onclick = ()=> showAuthTab("login");
+document.getElementById("tab-signup").onclick = ()=> showAuthTab(currentAuthTab === "signup" ? "" : "signup");
+document.getElementById("tab-login").onclick = ()=> showAuthTab(currentAuthTab === "login" ? "" : "login");
 document.getElementById("link-goto-login").onclick = (e)=>{ e.preventDefault(); showAuthTab("login"); };
 document.getElementById("link-goto-signup").onclick = (e)=>{ e.preventDefault(); showAuthTab("signup"); };
 document.getElementById("link-goto-forgot").onclick = (e)=>{ e.preventDefault(); showAuthTab("forgot"); };
@@ -1572,7 +1583,7 @@ function updateLoginUI(user){
     nameInput.readOnly = false;
     nameInput.value = "";
     nameInput.placeholder = "Ex: Gustavo";
-    showAuthTab("signup");
+    showAuthTab("");
     loadGlobalLeaderboard();
     return;
   }
