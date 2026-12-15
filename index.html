@@ -224,7 +224,7 @@
   }
   .tag-host{ background:var(--stamp-blue); color:#fff; }
   .tag-ready{ background:var(--stamp-green); color:#fff; }
-  .tag-wait{ background:#e3d9c2; color:var(--ink-soft); }
+  .tag-wait{ background:var(--tint, #e3d9c2); color:var(--ink-soft); }
   .tag-off{ background:var(--danger); color:#fff; }
   .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
   .dot-on{ background:var(--stamp-green); }
@@ -318,7 +318,7 @@
     text-align:left;
     vertical-align:top;
   }
-  .reveal-table th{ background:#efe6d2; font-size:.82rem; text-transform:uppercase; }
+  .reveal-table th{ background:var(--tint2, #efe6d2); font-size:.82rem; text-transform:uppercase; }
   td.marked-invalid{ text-decoration:line-through; color:var(--ink-soft); background:#fbeae8; }
 
   .rr-player{ border-top:1px dashed var(--paper-line); padding:12px 0 4px; }
@@ -411,6 +411,97 @@
     content:""; position:absolute; top:3px; left:3px; width:18px; height:18px;
     border-radius:50%; background:#fff; transition:transform .2s;
   }
+
+  /* ===== Cor do tema (escolhida nas configurações) =====
+     Cada tema troca as mesmas variáveis do :root. Quando um tema está ativo o modo escuro fica desligado. */
+  html[data-theme="azul"]{
+    --paper:#eaeff6; --paper-line:#cad5e2; --paper-card:#f8fafc;
+    --ink:#1b232c; --ink-soft:#53606e;
+    --pencil:#366cab; --pencil-dark:#255183; --stamp-blue:#255183;
+    --tint:#d3dde8; --tint2:#dde5ee;
+  }
+  html[data-theme="turquesa"]{
+    --paper:#eaf4f5; --paper-line:#ccdfe1; --paper-card:#f8fcfc;
+    --ink:#1b2b2c; --ink-soft:#536d6e;
+    --pencil:#23757b; --pencil-dark:#144e52; --stamp-blue:#144e52;
+    --tint:#d5e6e7; --tint2:#deeced;
+  }
+  html[data-theme="verde"]{
+    --paper:#ebf4ef; --paper-line:#ceded5; --paper-card:#f8fcfa;
+    --ink:#1b2c23; --ink-soft:#536e5f;
+    --pencil:#367852; --pencil-dark:#225337; --stamp-blue:#225337;
+    --tint:#d7e5dd; --tint2:#dfece5;
+  }
+  html[data-theme="oliva"]{
+    --paper:#f2f4eb; --paper-line:#dadfcd; --paper-card:#fbfcf8;
+    --ink:#282c1b; --ink-soft:#676e53;
+    --pencil:#617231; --pencil-dark:#414d1e; --stamp-blue:#414d1e;
+    --tint:#e2e6d6; --tint2:#e9ecdf;
+  }
+  html[data-theme="amarelo"]{
+    --paper:#f6f2e9; --paper-line:#e5dcc8; --paper-card:#fcfbf7;
+    --ink:#2c271b; --ink-soft:#6e6653;
+    --pencil:#886616; --pencil-dark:#57410f; --stamp-blue:#57410f;
+    --tint:#eae3d1; --tint2:#f0eadb;
+  }
+  html[data-theme="terracota"]{
+    --paper:#f6eee9; --paper-line:#e5d3c8; --paper-card:#fcf9f7;
+    --ink:#2c221b; --ink-soft:#6e5e53;
+    --pencil:#a15726; --pencil-dark:#773e18; --stamp-blue:#773e18;
+    --tint:#eadbd1; --tint2:#f0e3db;
+  }
+  html[data-theme="coral"]{
+    --paper:#f6ebea; --paper-line:#e3cdc9; --paper-card:#fcf8f8;
+    --ink:#2c1d1b; --ink-soft:#6e5753;
+    --pencil:#b34432; --pencil-dark:#8b3123; --stamp-blue:#8b3123;
+    --tint:#e9d6d3; --tint2:#efdfdc;
+  }
+  html[data-theme="rosa"]{
+    --paper:#f5eaee; --paper-line:#e2cbd3; --paper-card:#fcf8f9;
+    --ink:#2c1b21; --ink-soft:#6e535d;
+    --pencil:#ad436a; --pencil-dark:#883050; --stamp-blue:#883050;
+    --tint:#e8d4db; --tint2:#eedde3;
+  }
+  html[data-theme="roxo"]{
+    --paper:#efebf4; --paper-line:#d4cddf; --paper-card:#faf8fc;
+    --ink:#221b2c; --ink-soft:#5e536e;
+    --pencil:#7652ad; --pencil-dark:#5b3c8b; --stamp-blue:#5b3c8b;
+    --tint:#dcd6e6; --tint2:#e4dfec;
+  }
+  html[data-theme="indigo"]{
+    --paper:#ebecf5; --paper-line:#cccfe0; --paper-card:#f8f8fc;
+    --ink:#1b1d2c; --ink-soft:#53576e;
+    --pencil:#4a58b5; --pencil-dark:#364291; --stamp-blue:#364291;
+    --tint:#d5d8e6; --tint2:#dee0ed;
+  }
+  html[data-theme="vinho"]{
+    --paper:#f5ebec; --paper-line:#e0ccd0; --paper-card:#fcf8f9;
+    --ink:#2c1b1e; --ink-soft:#6e5358;
+    --pencil:#ae4758; --pencil-dark:#8a3341; --stamp-blue:#8a3341;
+    --tint:#e6d5d8; --tint2:#eddee1;
+  }
+  html[data-theme="grafite"]{
+    --paper:#eef0f2; --paper-line:#d3d6d9; --paper-card:#f9fafb;
+    --ink:#1f2328; --ink-soft:#54606d;
+    --pencil:#5f6d7c; --pencil-dark:#44515f; --stamp-blue:#44515f;
+    --tint:#dbdee1; --tint2:#e3e5e8;
+  }
+  .theme-section{ padding:14px 4px 8px; border-bottom:1px dashed var(--paper-line); }
+  .theme-title{ font-size:1.05rem; margin-bottom:10px; }
+  .theme-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:12px 6px; }
+  .theme-swatch{
+    background:none; border:none; border-radius:0; padding:0;
+    display:flex; flex-direction:column; align-items:center; gap:5px;
+    color:var(--ink-soft); font-size:.7rem; cursor:pointer;
+  }
+  .theme-swatch .dot{
+    width:38px; height:38px; border-radius:50%;
+    border:2px solid var(--paper-line);
+    background:linear-gradient(135deg, var(--sw-paper) 50%, var(--sw-accent) 50%);
+    transition:box-shadow .15s;
+  }
+  .theme-swatch.on{ color:var(--ink); font-weight:700; }
+  .theme-swatch.on .dot{ border-color:var(--ink); box-shadow:0 0 0 2px var(--paper-card), 0 0 0 4px var(--ink); }
   #dark-mode-toggle.on .switch{ background:var(--stamp-green); opacity:1; }
   #dark-mode-toggle.on .switch::after{ transform:translateX(20px); }
   #chat-badge{
@@ -485,7 +576,7 @@
 
   <h1 class="brand">Adedonha</h1>
   <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
-  <span class="version-tag">v2.8.2</span>
+  <span class="version-tag">v2.8.3</span>
 
   <div id="config-warning" class="config-warning" style="display:none;"></div>
 
@@ -758,6 +849,10 @@
       <span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:10px; vertical-align:-4px;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>Modo escuro</span>
       <span class="switch"></span>
     </button>
+    <div class="theme-section">
+      <div class="theme-title">Cor do tema</div>
+      <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="Cor do tema"></div>
+    </div>
     <button class="settings-row" id="settings-how-to-play">
       <span>Como jogar</span>
     </button>
@@ -949,10 +1044,74 @@ function applyDarkMode(enabled){
   darkBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
   localStorage.setItem("adedonha_dark_mode", enabled ? "1" : "0");
 }
+/* ============================================================================
+   COR DO TEMA — preferência local (localStorage), como o modo escuro.
+   - Escolher uma cor desliga o modo escuro.
+   - Tocar no "Modo escuro" com uma cor ativa remove a cor e volta ao visual normal
+     do jogo em modo claro (o modo escuro continua desligado).
+   - "Padrão" também remove a cor, sem mexer no modo escuro.
+============================================================================ */
+const THEME_COLORS = [{"id": "azul", "name": "Azul", "paper": "#eaeff6", "accent": "#366cab"}, {"id": "turquesa", "name": "Turquesa", "paper": "#eaf4f5", "accent": "#23757b"}, {"id": "verde", "name": "Verde", "paper": "#ebf4ef", "accent": "#367852"}, {"id": "oliva", "name": "Oliva", "paper": "#f2f4eb", "accent": "#617231"}, {"id": "amarelo", "name": "Amarelo", "paper": "#f6f2e9", "accent": "#886616"}, {"id": "terracota", "name": "Terracota", "paper": "#f6eee9", "accent": "#a15726"}, {"id": "coral", "name": "Coral", "paper": "#f6ebea", "accent": "#b34432"}, {"id": "rosa", "name": "Rosa", "paper": "#f5eaee", "accent": "#ad436a"}, {"id": "roxo", "name": "Roxo", "paper": "#efebf4", "accent": "#7652ad"}, {"id": "indigo", "name": "Índigo", "paper": "#ebecf5", "accent": "#4a58b5"}, {"id": "vinho", "name": "Vinho", "paper": "#f5ebec", "accent": "#ae4758"}, {"id": "grafite", "name": "Grafite", "paper": "#eef0f2", "accent": "#5f6d7c"}];
+
+function buildThemeSwatches(){
+  const grid = document.getElementById("theme-grid");
+  const all = [{ id:"", name:"Padrão", paper:"#f6efe1", accent:"#c0392b" }].concat(THEME_COLORS);
+  grid.innerHTML = "";
+  all.forEach(t=>{
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "theme-swatch";
+    b.dataset.theme = t.id;
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", "false");
+    b.setAttribute("aria-label", "Cor do tema: " + t.name);
+    b.style.setProperty("--sw-paper", t.paper);
+    b.style.setProperty("--sw-accent", t.accent);
+    b.innerHTML = '<span class="dot"></span><span></span>';
+    b.lastChild.textContent = t.name;
+    b.onclick = ()=> applyThemeColor(t.id);
+    grid.appendChild(b);
+  });
+}
+
+function applyThemeColor(id){
+  const valid = THEME_COLORS.some(t => t.id === id) ? id : "";
+  const root = document.documentElement;
+  if (valid){
+    root.setAttribute("data-theme", valid);
+    try{ localStorage.setItem("adedonha_theme_color", valid); }catch(e){}
+    applyDarkMode(false);
+  }else{
+    root.removeAttribute("data-theme");
+    try{ localStorage.removeItem("adedonha_theme_color"); }catch(e){}
+  }
+  document.querySelectorAll("#theme-grid .theme-swatch").forEach(b=>{
+    const on = (b.dataset.theme || "") === valid;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-checked", on ? "true" : "false");
+  });
+}
+
 document.getElementById("dark-mode-toggle").onclick = ()=>{
+  if (document.documentElement.hasAttribute("data-theme")){
+    applyThemeColor("");     // sai a cor escolhida, volta ao visual normal em modo claro
+    applyDarkMode(false);
+    return;
+  }
   applyDarkMode(!document.documentElement.classList.contains("dark"));
 };
-applyDarkMode(localStorage.getItem("adedonha_dark_mode") === "1");
+
+buildThemeSwatches();
+{
+  let savedTheme = "";
+  try{ savedTheme = localStorage.getItem("adedonha_theme_color") || ""; }catch(e){}
+  if (THEME_COLORS.some(t => t.id === savedTheme)){
+    applyThemeColor(savedTheme);
+  }else{
+    applyThemeColor("");
+    applyDarkMode(localStorage.getItem("adedonha_dark_mode") === "1");
+  }
+}
 
 /* ============================================================================
    LINK DIRETO PARA A SALA (?sala=ID&convite=TOKEN)
