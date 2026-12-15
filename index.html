@@ -485,7 +485,7 @@
 
   <h1 class="brand">Adedonha</h1>
   <div class="brand-sub">— MULTIPLAYER ONLINE —</div>
-  <span class="version-tag">v2.8.1</span>
+  <span class="version-tag">v2.8.2</span>
 
   <div id="config-warning" class="config-warning" style="display:none;"></div>
 
@@ -1066,13 +1066,18 @@ function validateName(){
 ============================================================================ */
 function avatarHtml(avatar, context){
   // context: "chat" (mensagens) ou "list" (lobby/placar/final)
-  if (avatar && avatar.startsWith("photo:")){
+  if (typeof avatar !== "string") avatar = "";
+  if (avatar.startsWith("photo:")){
     const url = avatar.slice(6);
-    const cls = context === "chat" ? "avatar-inline-img-chat" : "avatar-inline-img";
-    return `<img src="${url}" class="${cls}" referrerpolicy="no-referrer" alt="">`;
+    // só aceita endereço https simples (sem aspas, espaços ou sinais que permitiriam injetar HTML)
+    if (/^https:\/\/[^\s"'<>&]{1,280}$/.test(url)){
+      const clsImg = context === "chat" ? "avatar-inline-img-chat" : "avatar-inline-img";
+      return `<img src="${url}" class="${clsImg}" referrerpolicy="no-referrer" alt="">`;
+    }
+    avatar = "";
   }
   const cls = context === "chat" ? "chat-avatar" : "player-avatar";
-  return `<span class="${cls}">${avatar || "🙂"}</span>`;
+  return `<span class="${cls}">${escapeHtml(avatar) || "🙂"}</span>`;
 }
 
 /* ============================================================================
@@ -1497,23 +1502,46 @@ async function loadPlayerStats(uid){
     const stats = snap.val();
     const label = document.getElementById("mp-account-stats");
     if (stats){
-      label.textContent = `Partidas: ${stats.gamesPlayed || 0} · Vitórias: ${stats.wins || 0}`;
+      label.textContent = `Partidas: ${stats.gamesPlayed || 0} · Vitórias: ${stats.wins || 0} · Pontos: ${stats.totalScore || 0}`;
     } else {
-      label.textContent = "Partidas: 0 · Vitórias: 0";
+      label.textContent = "Partidas: 0 · Vitórias: 0 · Pontos: 0";
     }
   }catch(e){ /* sem permissão ainda configurada ou offline — ignora silenciosamente */ }
 }
 
-async function recordPlayerStats(room){
+let statsRecordPromise = null;
+function waitMs(ms){ return new Promise(resolve => setTimeout(resolve, ms)); }
+
+function recordPlayerStats(room){
+  statsRecordPromise = recordPlayerStatsNow(room);
+  return statsRecordPromise;
+}
+
+// Depois da partida, espera o registro terminar (até 8 s) e só então atualiza as estatísticas
+// da conta e o placar global na tela inicial — antes eles ficavam desatualizados até recarregar a página.
+async function refreshStatsAfterGame(){
+  try{
+    if (statsRecordPromise) await Promise.race([statsRecordPromise, waitMs(8000)]);
+  }catch(e){ /* tudo bem */ }
+  statsRecordPromise = null;
+  if (state.authUser && !state.authUser.isAnonymous) loadPlayerStats(state.authUser.uid);
+  loadGlobalLeaderboard();
+}
+
+async function recordPlayerStatsNow(room){
   if (!state.authUser) return;
   const uid = state.authUser.uid;
   const me = room.players[uid];
   if (!me) return;
 
+  const displayName = state.playerName || state.authUser.displayName || "Jogador";
+  const displayAvatar = state.playerAvatar || AVATAR_POOL[0];
+
   const ranked = Object.entries(room.players).sort((a,b)=> (b[1].score||0) - (a[1].score||0));
   const isWinner = ranked.length > 0 && ranked[0][0] === uid;
   let updatedStats = null;
 
+  // 1) estatísticas da conta
   try{
     const result = await db.ref(`users/${uid}/stats`).transaction(current=>{
       const cur = current || { gamesPlayed: 0, wins: 0, totalScore: 0 };
@@ -1523,27 +1551,32 @@ async function recordPlayerStats(room){
       return cur;
     });
     updatedStats = result.snapshot.val();
+  }catch(e){ console.warn("Não foi possível gravar as estatísticas:", e && e.message ? e.message : e); }
 
-    await db.ref(`users/${uid}/profile`).update({
-      name: state.playerName,
-      avatar: state.playerAvatar,
-      isAnonymous: state.authUser.isAnonymous,
-      lastPlayedAt: firebase.database.ServerValue.TIMESTAMP
-    });
-
-    // o placar global (visível na tela inicial pra todo mundo) só recebe
-    // contas próprias (usuário+senha) — sessões anônimas não têm identidade
-    // estável entre dispositivos, então não faz sentido rankear
+  // 2) placar global — só contas próprias (usuário+senha); sessões anônimas não têm identidade
+  //    estável entre dispositivos, então não faz sentido rankear. Fica em bloco separado: se o
+  //    perfil falhar, o placar ainda é gravado (e vice-versa).
+  try{
     if (!state.authUser.isAnonymous && updatedStats){
       await db.ref(`leaderboard/${uid}`).set({
-        name: state.playerName,
-        avatar: state.playerAvatar,
+        name: displayName,
+        avatar: displayAvatar,
         gamesPlayed: updatedStats.gamesPlayed,
         wins: updatedStats.wins,
         totalScore: updatedStats.totalScore
       });
     }
-  }catch(e){ /* estatísticas são um extra — não deve travar o fim de jogo se falhar */ }
+  }catch(e){ console.warn("Não foi possível gravar no placar global:", e && e.message ? e.message : e); }
+
+  // 3) perfil
+  try{
+    await db.ref(`users/${uid}/profile`).update({
+      name: displayName,
+      avatar: displayAvatar,
+      isAnonymous: state.authUser.isAnonymous,
+      lastPlayedAt: firebase.database.ServerValue.TIMESTAMP
+    });
+  }catch(e){ console.warn("Não foi possível gravar o perfil:", e && e.message ? e.message : e); }
 }
 
 /* ============================================================================
@@ -3234,7 +3267,7 @@ function goHome(){
   setChatSendingEnabled(true);
 
   showScreen("screen-home");
-  loadGlobalLeaderboard();
+  refreshStatsAfterGame();
 }
 function escapeHtml(str){
   const div = document.createElement("div");
